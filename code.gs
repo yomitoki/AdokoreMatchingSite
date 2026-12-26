@@ -20,6 +20,15 @@
         4   eventWebhookUrl          …
         5〜 webhook_環境_バージョン   …
 
+      ルール機能の項目（書かなくても動く。使うときは、同じシートの空いている行に足す）
+            randomBattleSheetId      ランダムバトルのシート（randombattlefolder と randombattlefoldertype）が
+                                     あるスプレッドシートのID。空欄ならこのスプレッドシート
+            siteUrl                  このサイトのURL（https://script.google.com/macros/s/…/exec）。
+                                     入れると、通知にルールの中身を開けるリンクが付く
+            ruleHoldMinutes          最後の新しい待機から（参加表明があれば、その終了からも）何分たったら
+                                     特殊ルールの設定を外すか。空欄なら30
+            ruleKeepCount            使われていないルールを、バージョンごとに何件残すか。空欄なら30
+
     ・切り替えは最大1分で反映されます。
     ・設定セットを増やすときは、シートを「コピーを作成」して名前を変え、その名前を「設定」の B1 に書きます。
 
@@ -672,7 +681,7 @@ const CONFIG_CACHE_KEY = 'config:v3';
 const CONFIG_CACHE_SECONDS = 60;                      // 設定値のキャッシュ（1分。シートの変更は最大1分で反映）
 const SNAPSHOT_CACHE_KEY = 'snapshot:v1';
 const SNAPSHOT_CACHE_SECONDS = 5;                     // 待機人数のキャッシュ（5秒。書き込み時は即破棄）
-const CALENDAR_CACHE_KEY = 'calendarEvents:v2';
+const CALENDAR_CACHE_KEY = 'calendarEvents:v3';
 const CALENDAR_CACHE_SECONDS = 60;                    // カレンダー予定のキャッシュ（60秒。追加・変更・削除時は即破棄）
 const CALENDAR_RANGE_DAYS = 90;                       // 取得するカレンダー予定の範囲（今日から3か月）
 const ADD_EVENT_DEDUP_SECONDS = 600;                  // イベント追加の二重登録防止（10分）
@@ -1053,8 +1062,8 @@ function formatJpDateTime_(date, withTimeZone) {
   return text;
 }
 
-// イベント通知の本文。oldTimes を渡すと「変更前 → 変更後」の形式になる
-function buildEventMessage_(header, title, start, end, rule, description, oldTimes) {
+// イベント通知の本文。oldTimes を渡すと「変更前 → 変更後」の形式になる。bind は紐づけたルール（なければ null）
+function buildEventMessage_(header, title, start, end, rule, description, oldTimes, bind) {
   const startText = (oldTimes ? formatJpDateTime_(oldTimes.start, false) + ' → ' : '') + formatJpDateTime_(start, true);
   const endText = (oldTimes ? formatJpDateTime_(oldTimes.end, false) + ' → ' : '') + formatJpDateTime_(end, true);
   return header + "\n\n"
@@ -1064,6 +1073,7 @@ function buildEventMessage_(header, title, start, end, rule, description, oldTim
     + "環境 : " + rule[0] + "\n"
     + "バージョン : " + rule[1] + "\n"
     + "ルール : " + rule[9] + "\n"
+    + (bind ? buildBindNotice_(describeBind_(bind, loadRuleContextSafely_([]).rules), true) : '')
     + "詳細:\n" + (description || '');
 }
 
@@ -1108,6 +1118,16 @@ function getRules(gametype, version) {
 function validateView_(gametype, version) {
   if (GAMETYPES.indexOf(gametype) === -1 || VERSIONS.indexOf(version) === -1) {
     throw userError_('環境またはバージョンの指定が正しくありません。');
+  }
+}
+
+// ユーザーIDはシートにそのまま書くので、使える文字を限る（「=」で始まる値は、数式として実行されてしまうため）
+const USER_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$/;
+
+function requireUserId_(userId) {
+  if (!userId) throw userError_('ユーザーIDがありません。ページを再読み込みしてください。');
+  if (typeof userId !== 'string' || !USER_ID_RE.test(userId)) {
+    throw userError_('ユーザーIDが正しくありません。使えるのは半角の英数字と「-」「_」だけです。');
   }
 }
 
@@ -1175,15 +1195,23 @@ function waitKey_(gametype, version, hidden, button) {
 //   ・初めての人: appendRow で最終行の次に追加する（同時に追加されても行を取り合わない）
 //     同じ人の行が万一2行できても、人数は1人として数える（buildSnapshot_ / getTableData）
 function toggleButton(userId, gametype, version, ruleData, buttonType) {
-  if (!userId) throw userError_('ユーザーIDがありません。ページを再読み込みしてください。');
+  requireUserId_(userId);
   const isWait = (buttonType === 'button1' || buttonType === 'button2');
-  const values = [userId, gametype, version, isWait ? ruleData : '', isWait ? buttonType : '', new Date()];
+  if (isWait) {
+    validateView_(gametype, version);
+    const rule = findRuleByHidden_(ruleData);
+    if (!rule || rule[0] !== gametype || rule[1] !== version) {
+      throw userError_('ルールが見つかりません。画面を更新してからもう一度お試しください。');
+    }
+  }
+  const values = isWait ? [userId, gametype, version, ruleData, buttonType, new Date()] : [userId, '', '', '', '', new Date()];
   const sheet = getSheet_(SHEET_MATCHING);
 
   if (!writeOwnMatchingRow_(sheet, userId, values)) {
     sheet.appendRow(values);  // 再試行すると二重追加になるので、ここは再試行しない
   }
   invalidateSnapshot_();
+  if (isWait) extendRuleBind_(ruleData, Date.now());  // 特殊ルールの待機なら、設定中のルールを外すのを延ばす
 }
 
 // 自分の行があれば書き換えて true、なければ false
@@ -1203,15 +1231,8 @@ function writeOwnMatchingRow_(sheet, userId, values) {
 function toggleButtonAndGetPageData(userId, gametype, version, ruleData, buttonType, viewGametype, viewVersion) {
   return runForClient_('待機状態の更新', function () {
     validateView_(viewGametype, viewVersion);
-    if (buttonType === 'button1' || buttonType === 'button2') {
-      validateView_(gametype, version);
-      const rule = findRuleByHidden_(ruleData);
-      if (!rule || rule[0] !== gametype || rule[1] !== version) {
-        throw userError_('ルールが見つかりません。画面を更新してからもう一度お試しください。');
-      }
-    }
     toggleButton(userId, gametype, version, ruleData, buttonType);
-    return buildPageData_(viewGametype, viewVersion, getSnapshot_(true), getEventInfo_());
+    return buildPageData_(viewGametype, viewVersion, getSnapshot_(true), getEventInfo_(), userId);
   });
 }
 
@@ -1310,13 +1331,19 @@ function invalidateSnapshot_() {
   }
 }
 
-function buildPageData_(gametype, version, snapshot, eventInfo) {
+// userId は、特殊ルールの設定を変えられるかどうかの判定に使う（省略可）
+function buildPageData_(gametype, version, snapshot, eventInfo, userId) {
+  const now = Date.now();
+  const events = (eventInfo && eventInfo.events) || null;
+  const ctx = loadRuleContextSafely_(events || []);
   const rows = [];
   for (let i = 0; i < rulearray.length; i++) {
     const r = rulearray[i];
     if (r[0] != gametype || r[1] != version) continue;
     const hidden = r[3];
     if (!Object.prototype.hasOwnProperty.call(snapshot.hiddenTime, hidden)) continue;
+    const active = findActiveBind_(hidden, now, ctx);
+    const briefs = pickEventBriefs_(hidden, now, ctx);
     rows.push({
       rule: r[2],
       button1: '親待機',
@@ -1326,8 +1353,13 @@ function buildPageData_(gametype, version, snapshot, eventInfo) {
       hidden: hidden,
       rulebutton: r[9],
       exbutton2: snapshot.hiddenTime[hidden] ? '参加表明あり' : '参加表明なし',
-      eventCount: (eventInfo && eventInfo.counts) ? (eventInfo.counts[hidden] || 0) : null,
+      eventCount: events ? briefs.count : null,
+      eventCurrent: briefs.current,  // 開催中のイベント（なければ null）
+      eventNext: briefs.next,        // 次のイベント（なければ null）
       details: getRuleDetails_(hidden),
+      isSpecial: isSpecialRule_(r),
+      bind: toClientBind_(active, userId),
+      canBind: isSpecialRule_(r) && canChangeBind_(active, userId),
     });
   }
 
@@ -1344,27 +1376,33 @@ function buildPageData_(gametype, version, snapshot, eventInfo) {
     version: version,
     rows: rows,
     versionCounts: versionCounts,
+    ruleOptions: ctx.rules.filter(function (r) { return r.version === version; })
+      .map(function (r) { return { id: r.id, name: r.name }; }),
     eventError: (eventInfo && eventInfo.error) || '',
     calendarId: (eventInfo && eventInfo.calendarId) || '',
   };
 }
 
-// 画面用: 1画面分のデータ（ルール行・待機人数・バージョン別人数・イベント件数）を1回で返す
-function getPageData(gametype, version) {
+// 画面に渡す形（設定した人のユーザーIDは渡さず、本人かどうかだけを伝える）
+function toClientBind_(active, userId) {
+  if (!active) return null;
+  const bind = Object.assign({}, active, { mine: !!userId && active.userid === userId });
+  delete bind.userid;
+  return bind;
+}
+
+// 画面用: 1画面分のデータ（ルール行・待機人数・バージョン別人数・イベント）を1回で返す
+function getPageData(gametype, version, userId) {
   return runForClient_('画面データの取得', function () {
     validateView_(gametype, version);
-    return buildPageData_(gametype, version, getSnapshot_(false), getEventInfo_());
+    return buildPageData_(gametype, version, getSnapshot_(false), getEventInfo_(), userId);
   });
 }
 
 // カレンダーが読めなくても待機の表は表示できるよう、エラーはここで受け止める
 function getEventInfo_() {
   try {
-    const counts = {};
-    getCalendarEventsCached_().forEach(function (ev) {
-      counts[ev.location] = (counts[ev.location] || 0) + 1;
-    });
-    return { counts: counts, calendarId: getCalendarId_() };
+    return { events: getCalendarEventsCached_(), calendarId: getCalendarId_() };
   } catch (e) {
     console.error('カレンダー情報の取得エラー: ' + ((e && e.stack) || e));
     let calendarId = '';
@@ -1373,7 +1411,7 @@ function getEventInfo_() {
     } catch (ignore) {
       // 設定も読めない場合は空のまま
     }
-    return { counts: null, error: 'イベント情報を取得できませんでした: ' + friendlyMessage_(e, 'カレンダー'), calendarId: calendarId };
+    return { events: null, error: 'イベント情報を取得できませんでした: ' + friendlyMessage_(e, 'カレンダー'), calendarId: calendarId };
   }
 }
 
@@ -1451,6 +1489,7 @@ function minuteJobs() {
   if (new Date().getMinutes() % 10 === 0) {
     runJob_('24時間前リマインド', sendNotificationToDiscord_CalendarEventsWithin24Hours);
     runJob_('1時間前リマインド', sendNotificationToDiscord_CalendarEventsWithin1Hours);
+    runJob_('古いルールの整理', archiveUnusedRulesDaily_);  // 実際に動くのは1日1回だけ
   }
 }
 
@@ -1508,6 +1547,8 @@ function notifyWaitingPlayers_(countAllRows) {
   }
   if (!Array.isArray(previous)) previous = versionnumdata.map(function (r) { return [r[0], r[1], 0]; });
 
+  const now = Date.now();
+  let ruleContext = null;  // 通知するときだけ読む
   versionnumdata.forEach(function (current, i) {
     const before = previous[i] ? (Number(previous[i][2]) || 0) : 0;
     if (current[2] <= before) return;
@@ -1516,7 +1557,9 @@ function notifyWaitingPlayers_(countAllRows) {
     rulearray.forEach(function (r) {
       if (r[0] != current[0] || r[1] != current[1]) return;
       const n = (waitCounts[waitKey_(r[0], r[1], r[3], 'button1')] || 0) + (waitCounts[waitKey_(r[0], r[1], r[3], 'button2')] || 0);
-      if (n > 0) messagecontent += r[9] + " : " + n + "\n";
+      if (n === 0) return;
+      if (!ruleContext) ruleContext = loadRuleContextSafely_();
+      messagecontent += r[9] + " : " + n + "\n" + buildBindNotice_(findActiveBind_(r[3], now, ruleContext), false);
     });
     postDiscord_(getWebhookUrl_(current[0], current[1]), messagecontent);
   });
@@ -1534,6 +1577,7 @@ function fetchCalendarEvents_() {
   const endDate = new Date(today);
   endDate.setDate(today.getDate() + CALENDAR_RANGE_DAYS);
   const events = withRetry_(function () { return calendar.getEvents(today, endDate); }, 'calendar.getEvents');
+  const binds = readEventBinds_();
 
   return events.map(function (event) {
     const location = event.getLocation() || '';
@@ -1544,10 +1588,11 @@ function fetchCalendarEvents_() {
       startTime: event.getStartTime().toISOString(),
       endTime: event.getEndTime().toISOString(),
       location: hasRule ? parts[0] + '_' + parts[1] + '_' + parts[2] : location,
-      description: event.getDescription() || '',
+      description: removeEventRuleLine_(event.getDescription()),
       platform: hasRule ? parts[0] : '',
       version: hasRule ? parts[1] : '',
       eventid: event.getId(),
+      bind: binds[event.getId()] || null,  // 紐づけたルール
     };
   });
 }
@@ -1595,8 +1640,9 @@ function getEventsForRule(hidden) {
   return runForClient_('イベント情報の取得', function () {
     const events = getCalendarEventsCached_().filter(function (ev) { return ev.location === hidden; });
     const counts = getParticipantCounts_(events.map(function (ev) { return ev.eventid; }));
+    const rules = loadRuleContextSafely_(events).rules;
     return events.map(function (ev) {
-      return Object.assign({}, ev, { participantCount: counts[ev.eventid] || 0 });
+      return Object.assign(withBindInfo_(ev, rules), { participantCount: counts[ev.eventid] || 0 });
     });
   });
 }
@@ -1607,7 +1653,9 @@ function getMyEvents(userid) {
     if (!userid) return [];
     const mine = {};
     getmyeventsid(userid).forEach(function (x) { mine[x.eventid] = true; });
-    return getCalendarEventsCached_().filter(function (ev) { return mine[ev.eventid]; });
+    const events = getCalendarEventsCached_().filter(function (ev) { return mine[ev.eventid]; });
+    const rules = loadRuleContextSafely_(events).rules;
+    return events.map(function (ev) { return withBindInfo_(ev, rules); });
   });
 }
 
@@ -1633,21 +1681,18 @@ function validateEventInput_(data) {
   }
   const description = String(data.description || '');
   if (description.length > 5000) throw userError_('説明は5000文字以内にしてください。');
-  return { title: title, start: start, end: end, rule: rule, description: description };
+  const bind = validateBind_(data.bind, rule[1]);
+  return { title: title, start: start, end: end, rule: rule, description: description, bind: bind };
 }
 
-// eventid シートに「イベントID, 作成者のユーザーID」を記録する
+// eventid シートに「イベントID, 作成者のユーザーID」と、あれば紐づけたルール（E列）を記録する
 // appendRow は他の人の追加と重ならない（行の取り合いが起きない）ので、ロックは不要
-function setEventRow_(sheet, userid, eventid) {
+function setEventRow_(sheet, userid, eventid, bind) {
   const data = readSheetValues_(sheet);
   for (let i = 0; i < data.length; i++) {
     if (data[i][0] === eventid) return;  // 登録済み
   }
-  sheet.appendRow([eventid, userid]);
-}
-
-function setEvent(userid, eventid) {
-  setEventRow_(getSheet_(SHEET_EVENTID), userid, eventid);
+  sheet.appendRow(bind ? [eventid, userid, '', '', JSON.stringify(bind)] : [eventid, userid]);
 }
 
 function isEventOwner_(eventId, userid) {
@@ -1660,7 +1705,7 @@ function isEventOwner_(eventId, userid) {
 // カレンダーにイベントを追加
 function addCalendarEvent(eventData, userid) {
   try {
-    if (!userid) throw userError_('ユーザーIDがありません。ページを再読み込みしてください。');
+    requireUserId_(userid);
     const input = validateEventInput_(eventData);
     const requestKey = eventData.requestId ? 'addEvent:' + String(eventData.requestId).slice(0, 80) : '';
 
@@ -1684,11 +1729,11 @@ function addCalendarEvent(eventData, userid) {
     try {
       const event = calendar.createEvent(input.title, input.start, input.end, {
         location: input.rule[3],
-        description: input.description,
+        description: addEventRuleLine_(input.description, input.bind),
       });
       eventid = event.getId();
       try {
-        setEventRow_(sheet, userid, eventid);
+        setEventRow_(sheet, userid, eventid, input.bind);
       } catch (e) {
         // シートに記録できないと作成者が編集・削除できなくなるため、カレンダー側も取り消す
         try {
@@ -1705,9 +1750,10 @@ function addCalendarEvent(eventData, userid) {
     if (requestKey) safeCachePut_(requestKey, JSON.stringify({ eventid: eventid }), ADD_EVENT_DEDUP_SECONDS);
 
     invalidateCalendarCache_();
+    markRuleUsed_(input.bind, input.end.getTime());
 
     let message = "イベントが正常に追加されました。";
-    const content = buildEventMessage_('イベントが登録されました。', input.title, input.start, input.end, input.rule, input.description, null);
+    const content = buildEventMessage_('イベントが登録されました。', input.title, input.start, input.end, input.rule, input.description, null, input.bind);
     if (!notifyEventChannel_(content)) message += "\n（Discord への通知は送信できませんでした）";
     return { success: true, message: message };
   } catch (error) {
@@ -1729,7 +1775,8 @@ function getmyeventsid(userid) {
   return myeventsid;
 }
 
-// カレンダーのイベントを変更（開始・終了日時）
+// カレンダーのイベントを変更（開始・終了日時と、紐づけたルール）
+// newEventData.bind は、画面で紐づけを変えたときだけ入れる（省略すると今のまま。「なし」にすると外れる）
 function updateCalendarEvent(eventId, newEventData, userid) {
   try {
     const start = parseDate_(newEventData && newEventData.startDateTime);
@@ -1743,14 +1790,22 @@ function updateCalendarEvent(eventId, newEventData, userid) {
     const event = withRetry_(function () { return calendar.getEventById(eventId); }, 'calendar.getEventById');
     if (!event) return { success: false, message: "イベントが見つかりません。" };
 
+    const rule = findRuleByHidden_(event.getLocation());
+    const changesBind = newEventData.bind !== undefined;
+    const bind = changesBind ? validateBind_(newEventData.bind, rule ? rule[1] : '') : (readEventBinds_()[eventId] || null);
+
     const oldTimes = { start: event.getStartTime(), end: event.getEndTime() };
     withRetry_(function () { event.setTime(start, end); }, 'calendar.setTime');
+    if (changesBind) {
+      saveEventBind_(eventId, bind);
+      withRetry_(function () { event.setDescription(addEventRuleLine_(event.getDescription(), bind)); }, 'calendar.setDescription');
+    }
     invalidateCalendarCache_();
+    markRuleUsed_(bind, end.getTime());
 
     let message = "イベントが正常に更新されました。";
-    const rule = findRuleByHidden_(event.getLocation());
     if (rule) {
-      const content = buildEventMessage_('イベントが更新されました。', event.getTitle(), start, end, rule, event.getDescription(), oldTimes);
+      const content = buildEventMessage_('イベントが更新されました。', event.getTitle(), start, end, rule, removeEventRuleLine_(event.getDescription()), oldTimes, bind);
       if (!notifyEventChannel_(content)) message += "\n（Discord への通知は送信できませんでした）";
     }
     return { success: true, message: message };
@@ -1780,6 +1835,10 @@ function deleteCalendarEvent(eventId, newEventData, userid) {
 function setparticipateEvent(eventid, userid) {
   return runForClient_('参加予定の登録', function () {
     if (!eventid || !userid) throw userError_('イベントまたはユーザーの情報がありません。画面を更新してください。');
+    requireUserId_(userid);
+    if (!getCalendarEventsCached_().some(function (ev) { return ev.eventid === eventid; })) {
+      throw userError_('イベントが見つかりません。画面を更新してください。');  // カレンダーにあるイベントのIDだけをシートに書く
+    }
     const sheet = getSheet_(SHEET_EVENTDETAIL);  // シートはロックの外で開いておく
     return withLock_(function () {
       const data = readSheetValues_(sheet);
@@ -1861,13 +1920,13 @@ function getparticipateEvent(eventid) {
 // =====================================================================
 //  イベントのリマインド通知（トリガー用）
 // =====================================================================
-function sendNotificationToDiscord_CalendarEvent(event, timeType) {
+function sendNotificationToDiscord_CalendarEvent(event, timeType, bind) {
   const rule = findRuleByHidden_(event.getLocation());
   if (!rule) return false;
   const header = (timeType == 1)
     ? "以下イベントが24時間以内に予定されています。"
     : "以下イベントが1時間以内に予定されています。";
-  const content = buildEventMessage_(header, event.getTitle(), event.getStartTime(), event.getEndTime(), rule, event.getDescription(), null);
+  const content = buildEventMessage_(header, event.getTitle(), event.getStartTime(), event.getEndTime(), rule, removeEventRuleLine_(event.getDescription()), null, bind);
   return notifyEventChannel_(content);
 }
 
@@ -1902,7 +1961,7 @@ function notifyUpcomingEvents_(hours, flagColumnIndex, timeType) {
       const i = rowById[id];
       if (data[i][flagColumnIndex] == "1") return;
       // 送信できたときだけ「送信済み」にする（失敗したら次回のトリガーで再送）
-      if (sendNotificationToDiscord_CalendarEvent(event, timeType)) {
+      if (sendNotificationToDiscord_CalendarEvent(event, timeType, parseBind_(data[i][EVENT_BIND_COLUMN - 1]))) {
         sheet.getRange(i + 1, flagColumnIndex + 1).setValue("1");
       }
     } catch (e) {
@@ -1954,11 +2013,13 @@ function setParticipationClosed(hidden, dateTime) {
       return { success: true, code: 0, message: '既に同じか、より遅い時刻までの参加表明があるため更新しませんでした。' };
     }
     invalidateSnapshot_();
+    extendRuleBind_(hidden, newTime.getTime());  // 設定中のルールは、参加表明が終わって30分たつまで残す
 
     const messagecontent = "以下のルールで、[" + formatDateTime(dateTime) + "]までの対戦参加表明が行われました。\n\n"
       + "環境 : " + rule[0] + "\n"
       + "バージョン : " + rule[1] + "\n"
-      + "ルール : " + rule[9] + "\n\n"
+      + "ルール : " + rule[9] + "\n"
+      + buildBindNotice_(findActiveBind_(hidden, Date.now(), loadRuleContextSafely_()), true) + "\n"
       + "参加表明は、待機とは異なり、この時間で参加できる人がいるか、いたら参加したいという表明です。\n"
       + "参加できる方はこちらのDiscord通知に〇などのスタンプで反応してください\n"
       + "参加表明を取り消したい場合はこちらのDiscord通知に×などのスタンプで反応してください\n";
@@ -1989,20 +2050,22 @@ function deleteOldTime() {
       const rule = findRuleByHidden_(data[k][0]);
       if (!rule) continue;
       sheet.getRange(k + 1, 2).setValue("");
-      list.push({ rule: rule, notify: now - time.getTime() <= EXPIRED_NOTIFY_WITHIN_MS });
+      list.push({ rule: rule, endedAt: time.getTime(), notify: now - time.getTime() <= EXPIRED_NOTIFY_WITHIN_MS });
     }
     return list;
   }, LOCK_TIMEOUT_MS, '期限切れの参加表明の削除');
 
   if (expired.length === 0) return false;
   invalidateSnapshot_();
+  const ruleContext = loadRuleContextSafely_();
   expired.forEach(function (item) {
     if (!item.notify) return;  // ずっと前に切れていたもの（トリガー停止中など）は通知しない
     const rule = item.rule;
     const messagecontent = "以下のルールの対戦参加表明がタイムアウト・終了しました。\n\n"
       + "環境 : " + rule[0] + "\n"
       + "バージョン : " + rule[1] + "\n"
-      + "ルール : " + rule[9] + "\n";
+      + "ルール : " + rule[9] + "\n"
+      + buildBindNotice_(findActiveBind_(rule[3], item.endedAt - 1, ruleContext), false);  // 終わる直前まで使われていたルール
     postDiscord_(getWebhookUrl_(rule[0], rule[1]), messagecontent);
   });
   return 1;
@@ -2016,4 +2079,797 @@ function formatDateTime(dateTimeString) {
   const hours = ('0' + date.getHours()).slice(-2);
   const minutes = ('0' + date.getMinutes()).slice(-2);
   return `${year}/${month}/${day} ${hours}:${minutes}`;
+}
+
+
+// =====================================================================
+//  ルールの登録と紐づけ
+//
+//  ■ シート（どれも、初めて使うときに自動で作られる）
+//      ruleentry    登録されたルール
+//      rulearchive  整理・削除したルール。A〜J列を ruleentry に戻すと、また使えるようになる
+//      rulebind     特殊ルールに設定中のルール（環境・バージョンごとに1行）
+//    イベントに紐づけたルールは、eventid シートの E 列に入る
+//
+//  ■ 紐づけの形（シートには JSON で入れる）
+//      オリジナルルール  { type: 'rule', id: ルールID }
+//      ランダムバトル    { type: 'random', run: 1〜3, trade: フォルダトレードの有無, slots: [上, 中, 下] }
+//
+//  ■ 特殊ルールの設定が外れるとき
+//      最後の新しい待機（なければ設定した時刻）から30分。参加表明があれば、その終了からも30分待つ
+//      それまでに変更・解除できるのは、設定した人だけ
+//    時刻は画面や通知を作るたびに見比べるので、トリガーが止まっていても古い設定は出ない
+//    イベントの時間帯は、イベントに紐づけたルールが優先して出る
+// =====================================================================
+const SHEET_RULE_ENTRY = 'ruleentry';
+const SHEET_RULE_ARCHIVE = 'rulearchive';
+const SHEET_RULE_BIND = 'rulebind';
+const SHEET_RANDOM_FOLDER = 'randombattlefolder';     // TradeTool と同じ形（A=ミニフォルダコード, C=チップ名, D=コード）
+const SHEET_RANDOM_TYPE = 'randombattlefoldertype';   // 同上（A〜I=ラン1〜3の上・中・下に〇, J=ミニフォルダコード）
+
+const RULE_ENTRY_HEADER = ['ルールID', '登録した人のユーザーID', 'バージョン', 'ルール名', 'テキスト', '構築説明リンク', 'SNSリンク', '登録日時', '変更日時', '最後に使った日時'];
+const RULE_ARCHIVE_HEADER = RULE_ENTRY_HEADER.concat(['整理した日時', '理由']);
+const RULE_BIND_HEADER = ['特殊ルール', '設定した人のユーザーID', '紐づけ', '外れる日時', '設定日時'];
+const EVENT_BIND_COLUMN = 5;                          // eventid シートの E 列
+
+const RULE_CACHE_KEY = 'ruleentry:v1';
+const RULE_CACHE_SECONDS = 60;                        // 登録ルールのキャッシュ（登録・変更・削除時は即破棄）
+const RULE_BIND_CACHE_KEY = 'rulebind:v1';
+const RULE_BIND_CACHE_SECONDS = 30;                   // 特殊ルールの設定のキャッシュ（書き込み時は即破棄）
+const RANDOM_CACHE_KEY = 'randombattle:v1';
+const RANDOM_CACHE_SECONDS = 600;                     // ミニフォルダのキャッシュ（シートの変更は最大10分で反映）
+
+const RULE_NAME_MAX = 50;
+const RULE_TEXT_MAX = 2000;
+const RULE_LINK_MAX = 500;
+const RULE_NOTICE_CHARS = 200;                        // 通知に載せるテキストの文字数
+const RULE_HOLD_MINUTES = 30;                         // 「設定」シートの ruleHoldMinutes で変更できる
+const RULE_KEEP_COUNT = 30;                           // 「設定」シートの ruleKeepCount で変更できる
+const RULE_ARCHIVE_HOUR = 4;                          // 古いルールの整理を行う時刻（4時台の最初の回）
+const RULE_ARCHIVE_PER_DAY = 100;                     // 1日に整理する件数の上限（残りは次の日。GAS の実行時間の上限を超えないように）
+
+const RANDOM_BATTLE_VERSION = 'exe6';
+const RANDOM_SLOT_NAMES = ['上', '中', '下'];
+const RANDOM_RUN_NAVI = {
+  1: 'スーパーアーマー・アンダーシャツ・カスタム1（HP800への調整なしの疑似）',
+  2: 'スーパーアーマー・カスタム2・エアシューズ',
+  3: 'カスタム2・サーチシャッフル・シールド・HP+200',
+};
+
+// 行き先が見えない短縮URL（画面側の SHORT_URL_HOSTS と同じ内容にする）
+const SHORT_URL_HOSTS = ['bit.ly', 't.co', 'tinyurl.com', 'goo.gl', 'ow.ly', 'is.gd', 'v.gd', 'x.gd', 'buff.ly', 'cutt.ly', 'rebrand.ly',
+  'lnkd.in', 'amzn.to', 'amzn.asia', 'onl.bz', 'onl.la', 'onl.tw', 'ux.nu', 'urx.space', '00m.in', 'qr.paps.jp', 't.ly', 'tiny.cc', 'rb.gy',
+  's.id', 'shorturl.at', 'bit.do', 'lin.ee', 'forms.gle'];
+
+
+// ---------------------------------------------------------------------
+//  共通
+// ---------------------------------------------------------------------
+function isSpecialRule_(rule) {
+  return !!rule && rule[9] === '特殊ルール';
+}
+
+function toMs_(value) {
+  const date = parseDate_(value);
+  return date ? date.getTime() : 0;
+}
+
+// 数字で書く設定値（空欄や範囲外なら既定値）
+function getConfigNumber_(key, defaultValue, min, max) {
+  const text = readConfigValueSafely_(key);
+  const value = Number(text);
+  return (text !== '' && value >= min && value <= max) ? value : defaultValue;
+}
+
+function ruleHoldMs_() {
+  return getConfigNumber_('ruleHoldMinutes', RULE_HOLD_MINUTES, 1, 24 * 60) * 60 * 1000;
+}
+
+// 「21:00」の形。今日でなければ「12/26 21:00」
+function formatClock_(ms) {
+  const text = formatDateTime(ms);
+  return text.slice(0, 10) === formatDateTime(Date.now()).slice(0, 10) ? text.slice(11) : text.slice(5);
+}
+
+// ルール機能のシートは、初めて使うときに作る（ロックの外で呼ぶこと）
+function getOrCreateSheet_(name, header) {
+  const existing = getSpreadsheet_().getSheetByName(name);
+  if (existing) return existing;
+  return withLock_(function () {
+    const ss = getSpreadsheet_();
+    const again = ss.getSheetByName(name);  // 待っている間に、ほかの人の処理で作られたかもしれない
+    if (again) return again;
+    const sheet = ss.insertSheet(name, ss.getNumSheets());
+    sheet.appendRow(header);
+    return sheet;
+  }, LOCK_TIMEOUT_MS, 'シートの作成');
+}
+
+// 利用者の文章をシートに入れるときは、先頭に ' を付けて文字として扱わせる
+// （「=」で始まる文章が数式になったり、「1/2」が日付になったりしないように）
+function toCellText_(text) {
+  return text === '' ? '' : "'" + text;
+}
+
+function fromCellText_(value) {
+  return String(value === null || value === undefined ? '' : value).replace(/^'/, '');
+}
+
+// 見えない文字（文字の向きを変える制御文字など）を除き、改行をそろえる。先頭の ' は上の印と紛れるので除く
+function cleanText_(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+    .trim()
+    .replace(/^['\s]+/, '');
+}
+
+
+// ---------------------------------------------------------------------
+//  登録されたルール（ruleentry シート）
+// ---------------------------------------------------------------------
+function readRuleRows_(sheet) {
+  const list = [];
+  readSheetValues_(sheet).forEach(function (r, i) {
+    const id = String(r[0] || '');
+    if (!id || id === RULE_ENTRY_HEADER[0]) return;
+    list.push({
+      row: i + 1,  // 読んだ時点の行番号。ロックの中で読み直したものだけを書き込みに使うこと
+      id: id,
+      userid: String(r[1] || ''),
+      version: String(r[2] || ''),
+      name: fromCellText_(r[3]),
+      text: fromCellText_(r[4]),
+      link: String(r[5] || ''),
+      sns: String(r[6] || ''),
+      created: toMs_(r[7]),
+      updated: toMs_(r[8]),
+      used: toMs_(r[9]),
+    });
+  });
+  return list;
+}
+
+function ruleCacheKey_() {
+  return RULE_CACHE_KEY + ':' + getDataSpreadsheetId_();
+}
+
+// 登録されたルールの一覧（新しい順）。まだ1件も登録がなければ空
+function getRuleEntries_() {
+  const key = ruleCacheKey_();
+  const cached = getLargeCache_(key);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (e) {
+      // 読み直す
+    }
+  }
+  const sheet = getSpreadsheet_().getSheetByName(SHEET_RULE_ENTRY);
+  const rules = sheet ? readRuleRows_(sheet).sort(function (a, b) { return b.created - a.created; }) : [];
+  putLargeCache_(key, JSON.stringify(rules), RULE_CACHE_SECONDS);
+  return rules;
+}
+
+function invalidateRuleEntries_() {
+  try {
+    safeCacheRemove_(ruleCacheKey_());
+  } catch (e) {
+    console.warn('登録ルールのキャッシュの破棄に失敗: ' + e.message);
+  }
+}
+
+function findRuleEntry_(rules, id) {
+  return rules.filter(function (r) { return r.id === id; })[0] || null;
+}
+
+// 画面に渡す形（登録した人のユーザーIDは、本人確認に使うものなので渡さない）
+function publicRule_(rule) {
+  return { id: rule.id, version: rule.version, name: rule.name, text: rule.text, link: rule.link, sns: rule.sns, created: rule.created };
+}
+
+function validateRuleInput_(input) {
+  const data = input || {};
+  const version = String(data.version || '');
+  if (VERSIONS.indexOf(version) === -1) throw userError_('対象バージョンを選んでください。');
+  const name = cleanText_(data.name).replace(/\s+/g, ' ');
+  if (!name) throw userError_('ルール名を入力してください。');
+  if (name.length > RULE_NAME_MAX) throw userError_('ルール名は' + RULE_NAME_MAX + '文字以内にしてください。');
+  const text = cleanText_(data.text);
+  if (!text) throw userError_('テキストを入力してください。');
+  if (text.length > RULE_TEXT_MAX) throw userError_('テキストは' + RULE_TEXT_MAX + '文字以内にしてください。');
+  return {
+    version: version,
+    name: name,
+    text: text,
+    link: normalizeLink_(data.link, '構築説明リンク'),
+    sns: normalizeLink_(data.sns, 'SNSリンク'),
+  };
+}
+
+// 登録できるリンクは https だけ。別のサイトに見せかけやすい書き方と短縮URLは断る
+// （画面側で new URL() を通した、開くURLそのものが届く。全角文字のドメインは xn-- の形になっている）
+function normalizeLink_(value, label) {
+  const url = String(value || '').trim();
+  if (!url) return '';
+  const fail = function (reason) { return userError_(label + ': ' + reason); };
+  if (url.length > RULE_LINK_MAX) throw fail('URLは' + RULE_LINK_MAX + '文字以内にしてください。');
+  if (!/^[\x21-\x7e]+$/.test(url) || url.indexOf('\\') !== -1) throw fail('空白や全角文字などが入ったURLは登録できません。');
+  const matched = url.match(/^https:\/\/([^\/?#]+)/i);
+  if (!matched) throw fail('https:// で始まるURLを入れてください。');
+  const host = matched[1].toLowerCase();
+  if (host.indexOf('@') !== -1) throw fail('「@」で別のサイトに見せかけるURLは登録できません。');
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/.test(host) || /^[\d.]+(:\d+)?$/.test(host)) throw fail('サイト名が正しくありません。');
+  const site = '.' + host.replace(/:\d+$/, '');
+  if (SHORT_URL_HOSTS.some(function (h) { return site.slice(-h.length - 1) === '.' + h; })) {  // www. などが付いていても断る
+    throw fail('短縮URLは行き先が分からないため登録できません。元のURLを入れてください。');
+  }
+  return url;
+}
+
+// 画面用: ルールの登録（input.id があれば変更）
+function saveRule(input, userId) {
+  return runForClient_('ルールの登録', function () {
+    requireUserId_(userId);
+    const rule = validateRuleInput_(input);
+    const id = String((input && input.id) || '');
+    const usage = id ? ruleUsage_(id, Date.now(), loadRuleContext_()) : [];
+    const sheet = getOrCreateSheet_(SHEET_RULE_ENTRY, RULE_ENTRY_HEADER);
+    const content = [rule.version, toCellText_(rule.name), toCellText_(rule.text), rule.link, rule.sns];
+
+    const savedId = withLock_(function () {
+      const rows = readRuleRows_(sheet);
+      const same = rows.filter(function (r) { return r.id !== id && r.version === rule.version && r.name === rule.name; })[0];
+      if (same) {
+        // 応答が届かずに押し直した場合など、本人が同じ内容を送ってきたら登録済みとして扱う
+        if (!id && same.userid === userId && same.text === rule.text && same.link === rule.link && same.sns === rule.sns) return same.id;
+        throw userError_(rule.version + ' には同じ名前のルールがあります。別の名前にしてください。');
+      }
+      const now = new Date();
+      if (!id) {
+        const newId = 'r' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6);
+        sheet.appendRow([newId, userId].concat(content, [now, now, '']));  // 二重登録を避けるため再試行はしない
+        return newId;
+      }
+      const target = findRuleEntry_(rows, id);
+      if (!target) throw userError_('ルールが見つかりません。画面を更新してからもう一度お試しください。');
+      if (target.userid !== userId) throw userError_('このルールを変更できるのは、登録したブラウザだけです。');
+      if (target.version !== rule.version && usage.length > 0) throw userError_('使用中のルールは、バージョンを変えられません。');
+      sheet.getRange(target.row, 3, 1, content.length).setValues([content]);
+      sheet.getRange(target.row, 9).setValue(now);
+      return id;
+    }, LOCK_TIMEOUT_MS, 'ルールの登録');
+
+    invalidateRuleEntries_();
+    return { id: savedId, message: 'ルール「' + rule.name + '」を' + (id ? '変更' : '登録') + 'しました。' };
+  });
+}
+
+// 画面用: ルールの削除（登録した人だけ。使用中は不可。rulearchive シートに残るので、管理者は元に戻せる）
+function deleteRule(ruleId, userId) {
+  return runForClient_('ルールの削除', function () {
+    requireUserId_(userId);
+    const usage = ruleUsage_(ruleId, Date.now(), loadRuleContext_(getEventsStrictly_()));
+    if (usage.length > 0) throw userError_('使用中のルールは削除できません。\n' + usage.join('\n'));
+    const sheet = getOrCreateSheet_(SHEET_RULE_ENTRY, RULE_ENTRY_HEADER);
+    const archive = getOrCreateSheet_(SHEET_RULE_ARCHIVE, RULE_ARCHIVE_HEADER);
+    const name = withLock_(function () {
+      const target = findRuleEntry_(readRuleRows_(sheet), ruleId);
+      if (!target) throw userError_('ルールが見つかりません。画面を更新してからもう一度お試しください。');
+      if (target.userid !== userId) throw userError_('このルールを削除できるのは、登録したブラウザだけです。');
+      archiveRuleRow_(sheet, archive, target, '登録した人が削除');
+      return target.name;
+    }, LOCK_TIMEOUT_MS, 'ルールの削除');
+    invalidateRuleEntries_();
+    return { message: 'ルール「' + name + '」を削除しました。' };
+  });
+}
+
+// ルールの行を rulearchive へ移す（ロックの中で、読み直した直後の行に対して呼ぶこと）
+function archiveRuleRow_(sheet, archive, target, reason) {
+  const values = sheet.getRange(target.row, 1, 1, RULE_ENTRY_HEADER.length).getValues()[0];
+  if (String(values[0]) !== target.id) throw new Error('ルールの行がずれたため中止しました: ' + target.id);
+  values[3] = toCellText_(fromCellText_(values[3]));
+  values[4] = toCellText_(fromCellText_(values[4]));
+  archive.appendRow(values.concat([new Date(), reason]));
+  sheet.deleteRow(target.row);
+}
+
+// 画面用: バージョンごとのルール一覧（「ルール確認」とプルダウン用）
+function getRuleList(version, userId) {
+  return runForClient_('ルール一覧の取得', function () {
+    if (VERSIONS.indexOf(version) === -1) throw userError_('バージョンの指定が正しくありません。');
+    return listRules_(function (r) { return r.version === version; }, userId);
+  });
+}
+
+// 画面用: 自分が登録したルールの一覧
+function getMyRules(userId) {
+  return runForClient_('登録したルールの取得', function () {
+    requireUserId_(userId);
+    return listRules_(function (r) { return r.userid === userId; }, userId);
+  });
+}
+
+function listRules_(filter, userId) {
+  const now = Date.now();
+  const ctx = loadRuleContext_();
+  return ctx.rules.filter(filter).map(function (r) {
+    return Object.assign(publicRule_(r), { mine: !!userId && r.userid === userId, usage: ruleUsage_(r.id, now, ctx) });
+  });
+}
+
+// 画面用: 通知のリンクから開いたルール
+function getRuleById(ruleId) {
+  return runForClient_('ルールの取得', function () {
+    const info = describeBind_({ type: 'rule', id: String(ruleId || '') }, getRuleEntries_());
+    if (!info) throw userError_('このルールは見つかりません。登録した人が削除したか、古いルールとして整理されています。');
+    return info;
+  });
+}
+
+// ルールがいま使われている場所（なければ空の配列）
+function ruleUsage_(ruleId, now, ctx) {
+  const usage = [];
+  const uses = function (bind) { return !!bind && bind.type === 'rule' && bind.id === ruleId; };
+  Object.keys(ctx.binds).forEach(function (hidden) {
+    const row = ctx.binds[hidden];
+    const rule = findRuleByHidden_(hidden);
+    if (rule && uses(row.bind) && now < row.until) usage.push('特殊ルールに設定中（' + rule[0] + ' ' + rule[1] + '）');
+  });
+  ctx.events.forEach(function (ev) {
+    if (uses(ev.bind) && toMs_(ev.endTime) > now) usage.push('イベント「' + ev.title + '」に紐づけ中');
+  });
+  return usage;
+}
+
+// 最後に使った日時を記録する（古いルールの整理で、新しさを決めるのに使う）。イベントなら終了日時を渡す
+function markRuleUsed_(bind, usedAt) {
+  if (!bind || bind.type !== 'rule') return;
+  try {
+    const sheet = getSheet_(SHEET_RULE_ENTRY);
+    withLock_(function () {
+      const target = findRuleEntry_(readRuleRows_(sheet), bind.id);
+      if (target && target.used < usedAt) sheet.getRange(target.row, 10).setValue(new Date(usedAt));
+    }, LOCK_TIMEOUT_MS, 'ルールの使用日時');
+    invalidateRuleEntries_();
+  } catch (e) {
+    console.error('ルールの使用日時を記録できませんでした: ' + e);
+  }
+}
+
+// 【トリガー用】1日1回だけ、古いルールを整理する
+function archiveUnusedRulesDaily_() {
+  const now = new Date();
+  if (now.getHours() < RULE_ARCHIVE_HOUR) return;
+  const dataId = getDataSpreadsheetId_();
+  const key = (dataId === SETTINGS_SPREADSHEET_ID) ? 'ruleArchiveDate' : 'ruleArchiveDate:' + dataId;
+  const today = now.getFullYear() + '/' + (now.getMonth() + 1) + '/' + now.getDate();
+  const properties = PropertiesService.getScriptProperties();
+  if (properties.getProperty(key) === today) return;
+  properties.setProperty(key, today);  // 失敗しても同じ日に何度もやり直さない（次の日に行えば足りる）
+  archiveUnusedRules_();
+}
+
+// 使われていないルールを、バージョンごとに新しい順で決めた件数だけ残し、残りを古い順に rulearchive へ移す
+// 新しさは、登録・変更した日時と最後に使った日時のうち、いちばん遅いもので決める
+function archiveUnusedRules_() {
+  const sheet = getSpreadsheet_().getSheetByName(SHEET_RULE_ENTRY);
+  if (!sheet) return;
+  const keepCount = getConfigNumber_('ruleKeepCount', RULE_KEEP_COUNT, 1, 1000);
+  const ctx = loadRuleContext_(getEventsStrictly_());  // イベントを確認できないときは、整理そのものを見送る
+  const now = Date.now();
+  const freshness = function (r) { return Math.max(r.created, r.updated, r.used); };
+  const rows = readRuleRows_(sheet);
+
+  let old = [];
+  VERSIONS.forEach(function (version) {
+    const unused = rows.filter(function (r) {
+      // used が未来 = 3か月より先のイベントに紐づけ中（イベント一覧には出てこない）
+      return r.version === version && r.used <= now && ruleUsage_(r.id, now, ctx).length === 0;
+    });
+    unused.sort(function (a, b) { return freshness(b) - freshness(a); });
+    old = old.concat(unused.slice(keepCount));
+  });
+  if (old.length === 0) return;
+  old.sort(function (a, b) { return freshness(a) - freshness(b); });
+
+  const archive = getOrCreateSheet_(SHEET_RULE_ARCHIVE, RULE_ARCHIVE_HEADER);
+  let count = 0;
+  old.slice(0, RULE_ARCHIVE_PER_DAY).forEach(function (r) {
+    // 1件ごとにロックを取り直し（ほかの人の登録を待たせない）、選んだ後に変更・使用されたものは残す
+    withLock_(function () {
+      const target = findRuleEntry_(readRuleRows_(sheet), r.id);
+      if (!target || freshness(target) !== freshness(r)) return;
+      archiveRuleRow_(sheet, archive, target, '古いため整理');
+      count++;
+    }, LOCK_TIMEOUT_MS, '古いルールの整理');
+  });
+  invalidateRuleEntries_();
+  console.log('古いルールを' + count + '件、' + SHEET_RULE_ARCHIVE + ' シートへ移しました');
+}
+
+
+// ---------------------------------------------------------------------
+//  ランダムバトル（exe6）
+// ---------------------------------------------------------------------
+
+// 画面用: ランごとに選べるミニフォルダと、その中身のチップ
+function getRandomBattleData() {
+  return runForClient_('ランダムバトルの取得', getRandomBattleData_);
+}
+
+// 戻り値 { runs: [{ run, navi, slots: [上の候補, 中の候補, 下の候補] }], folders: { コード: [[チップ名, チップコード], …] } }
+function getRandomBattleData_() {
+  const sheetId = readConfigValueSafely_('randomBattleSheetId') || SETTINGS_SPREADSHEET_ID;
+  const key = RANDOM_CACHE_KEY + ':' + sheetId;
+  const cached = getLargeCache_(key);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (e) {
+      // 読み直す
+    }
+  }
+
+  const ss = (sheetId === SETTINGS_SPREADSHEET_ID)
+    ? getSettingsSpreadsheet_()
+    : openSpreadsheet_(sheetId, 'ランダムバトルのスプレッドシート（「設定」シートの randomBattleSheetId）');
+  const folderSheet = ss.getSheetByName(SHEET_RANDOM_FOLDER);
+  const typeSheet = ss.getSheetByName(SHEET_RANDOM_TYPE);
+  if (!folderSheet || !typeSheet) {
+    throw userError_('ランダムバトルのシートが見つかりません。管理者は「設定」シートの randomBattleSheetId に、'
+      + SHEET_RANDOM_FOLDER + ' と ' + SHEET_RANDOM_TYPE + ' があるスプレッドシートのIDを入れてください。');
+  }
+
+  const text = function (value) { return String(value === null || value === undefined ? '' : value).trim(); };
+  const folders = {};
+  readSheetValues_(folderSheet).slice(1).forEach(function (r) {
+    const code = text(r[0]);
+    if (!code || !text(r[2])) return;
+    if (!Object.prototype.hasOwnProperty.call(folders, code)) folders[code] = [];
+    folders[code].push([text(r[2]), text(r[3])]);
+  });
+
+  const typeRows = readSheetValues_(typeSheet).slice(1);
+  const runs = Object.keys(RANDOM_RUN_NAVI).map(function (run) {
+    const slots = RANDOM_SLOT_NAMES.map(function (name, slot) {
+      const column = (Number(run) - 1) * RANDOM_SLOT_NAMES.length + slot;
+      const codes = typeRows.filter(function (r) { return text(r[column]) === '〇'; }).map(function (r) { return text(r[9]); });
+      return codes.filter(function (code, i) { return codes.indexOf(code) === i && Object.prototype.hasOwnProperty.call(folders, code); });
+    });
+    return { run: Number(run), navi: RANDOM_RUN_NAVI[run], slots: slots };
+  });
+
+  const data = { runs: runs, folders: folders };
+  putLargeCache_(key, JSON.stringify(data), RANDOM_CACHE_SECONDS);
+  return data;
+}
+
+
+// ---------------------------------------------------------------------
+//  紐づけ
+// ---------------------------------------------------------------------
+
+// 画面から届いた紐づけを確かめて、シートに入れる形にする（「なし」は null）
+function validateBind_(input, version) {
+  if (!input || !input.type || input.type === 'none') return null;
+  if (input.type === 'rule') {
+    invalidateRuleEntries_();  // 登録・削除されたばかりのルールを見誤らないよう、シートから読み直して確かめる
+    const rule = findRuleEntry_(getRuleEntries_(), String(input.id || ''));
+    if (!rule) throw userError_('選んだルールが見つかりません。画面を更新して選び直してください。');
+    if (rule.version !== version) throw userError_('ルール「' + rule.name + '」は ' + rule.version + ' 用です。' + version + ' 用のルールを選んでください。');
+    return { type: 'rule', id: rule.id };
+  }
+  if (input.type === 'random') {
+    if (version !== RANDOM_BATTLE_VERSION) throw userError_('ランダムバトルを選べるのは ' + RANDOM_BATTLE_VERSION + ' だけです。');
+    const run = getRandomBattleData_().runs.filter(function (r) { return r.run === Number(input.run); })[0];
+    const slots = Array.isArray(input.slots) ? input.slots.map(String) : [];
+    const valid = !!run && slots.length === RANDOM_SLOT_NAMES.length && slots.every(function (code, i) {
+      return run.slots[i].indexOf(code) !== -1 && slots.indexOf(code) === i;  // 枠ごとの候補にあり、ほかの枠と重ならない
+    });
+    if (!valid) throw userError_('ミニフォルダの組み合わせが正しくありません。選び直してください。');
+    return { type: 'random', run: run.run, trade: !!input.trade, slots: slots };
+  }
+  throw userError_('ルールの種類が正しくありません。');
+}
+
+// シートの JSON を読む。手で書き換えられて壊れているものは、紐づけなしとして扱う
+function parseBind_(text) {
+  if (!text) return null;
+  try {
+    const bind = JSON.parse(text);
+    if (bind.type === 'rule' && bind.id) return { type: 'rule', id: String(bind.id) };
+    if (bind.type === 'random' && RANDOM_RUN_NAVI[bind.run] && Array.isArray(bind.slots) && bind.slots.length === RANDOM_SLOT_NAMES.length) {
+      return { type: 'random', run: Number(bind.run), trade: !!bind.trade, slots: bind.slots.map(String) };
+    }
+  } catch (e) {
+    console.warn('紐づけを読めませんでした: ' + text);
+  }
+  return null;
+}
+
+// 紐づけを、画面や通知に出せる形にする（ルールがもう無ければ null）
+function describeBind_(bind, rules) {
+  if (!bind) return null;
+  if (bind.type === 'random') {
+    return {
+      type: 'random',
+      name: 'ランダムバトル ラン' + bind.run + '（フォルダトレード' + (bind.trade ? 'あり' : 'なし') + '）',
+      run: bind.run,
+      trade: bind.trade,
+      slots: bind.slots,
+      navi: RANDOM_RUN_NAVI[bind.run],
+    };
+  }
+  const rule = findRuleEntry_(rules, bind.id);
+  return rule ? { type: 'rule', name: rule.name, rule: publicRule_(rule) } : null;
+}
+
+// 紐づけの判定に使うデータ。イベントを読めないときは、イベントなしとして続ける
+function loadRuleContext_(events) {
+  let list = events;
+  if (!list) {
+    try {
+      list = getCalendarEventsCached_();
+    } catch (e) {
+      console.warn('イベントに紐づけたルールを確認できませんでした: ' + e.message);
+      list = [];
+    }
+  }
+  return { rules: getRuleEntries_(), binds: getRuleBinds_(), events: list };
+}
+
+// 待機の表や通知は、ルールを読めなくても出す
+function loadRuleContextSafely_(events) {
+  try {
+    return loadRuleContext_(events);
+  } catch (e) {
+    console.error('ルールを読めませんでした: ' + ((e && e.stack) || e));
+    return { rules: [], binds: {}, events: events || [] };
+  }
+}
+
+// イベントを確実に確かめたいとき用（読めなければエラー）。カレンダーを使っていなければ空
+function getEventsStrictly_() {
+  return getConfig_().values.calendarId ? getCalendarEventsCached_() : [];
+}
+
+function byStartTime_(a, b) {
+  return toMs_(a.startTime) - toMs_(b.startTime);
+}
+
+// 開催中で、ルールが紐づいているイベント（重なっていれば先に始まったもの）
+function findOngoingBoundEvent_(hidden, now, ctx) {
+  return ctx.events.filter(function (ev) {
+    return ev.location === hidden && toMs_(ev.startTime) <= now && now < toMs_(ev.endTime) && !!describeBind_(ev.bind, ctx.rules);
+  }).sort(byStartTime_)[0] || null;
+}
+
+// その時刻に有効なルール（なければ null）。イベントに紐づけたものが優先、次に特殊ルールの設定
+function findActiveBind_(hidden, now, ctx) {
+  const event = findOngoingBoundEvent_(hidden, now, ctx);
+  if (event) {
+    return Object.assign(describeBind_(event.bind, ctx.rules), { source: 'event', eventTitle: event.title, until: toMs_(event.endTime) });
+  }
+  const row = Object.prototype.hasOwnProperty.call(ctx.binds, hidden) ? ctx.binds[hidden] : null;
+  if (!row || now >= row.until) return null;
+  const info = describeBind_(row.bind, ctx.rules);
+  return info ? Object.assign(info, { source: 'special', userid: row.userid, until: row.until }) : null;
+}
+
+// 設定が外れるまで変えられるのは、設定した人だけ。イベントの時間帯は誰も変えられない
+function canChangeBind_(active, userId) {
+  return !active || (active.source === 'special' && active.userid === userId);
+}
+
+// 「イベント情報」の列に出す、開催中のイベントと次のイベント
+function pickEventBriefs_(hidden, now, ctx) {
+  const events = ctx.events.filter(function (ev) { return ev.location === hidden && toMs_(ev.endTime) > now; }).sort(byStartTime_);
+  const started = events.filter(function (ev) { return toMs_(ev.startTime) <= now; });
+  const coming = events.filter(function (ev) { return toMs_(ev.startTime) > now; });
+  const brief = function (ev) {
+    if (!ev) return null;
+    const info = describeBind_(ev.bind, ctx.rules);
+    return { title: ev.title, startTime: ev.startTime, endTime: ev.endTime, rule: info ? info.name : '' };
+  };
+  return { count: events.length, current: brief(findOngoingBoundEvent_(hidden, now, ctx) || started[0]), next: brief(coming[0]) };
+}
+
+function toBindRow_(r, rowNumber) {
+  return { row: rowNumber, userid: String(r[1] || ''), bind: parseBind_(r[2]), until: toMs_(r[3]) };
+}
+
+function ruleBindCacheKey_() {
+  return RULE_BIND_CACHE_KEY + ':' + getDataSpreadsheetId_();
+}
+
+// 特殊ルールに設定中のルール { 特殊ルールの hidden: { userid, bind, until（外れる時刻） } }
+function getRuleBinds_() {
+  const key = ruleBindCacheKey_();
+  const cached = safeCacheGet_(key);
+  if (cached) {
+    try {
+      return JSON.parse(cached);
+    } catch (e) {
+      // 読み直す
+    }
+  }
+  const binds = {};
+  const sheet = getSpreadsheet_().getSheetByName(SHEET_RULE_BIND);
+  if (sheet) {
+    readSheetValues_(sheet).forEach(function (r, i) {
+      if (!r[0] || r[0] === RULE_BIND_HEADER[0]) return;  // 空の行と見出し
+      const row = toBindRow_(r, i + 1);
+      if (row.bind) binds[r[0]] = row;
+    });
+  }
+  safeCachePut_(key, JSON.stringify(binds), RULE_BIND_CACHE_SECONDS);
+  return binds;
+}
+
+function invalidateRuleBinds_() {
+  try {
+    safeCacheRemove_(ruleBindCacheKey_());
+  } catch (e) {
+    console.warn('特殊ルールの設定のキャッシュの破棄に失敗: ' + e.message);
+  }
+}
+
+// シートから、その特殊ルールの行を読み直す（ロックの中で使う。行がなければ null）
+function readBindRow_(sheet, hidden) {
+  const data = readSheetValues_(sheet);
+  for (let i = 0; i < data.length; i++) {
+    if (data[i][0] === hidden) return toBindRow_(data[i], i + 1);
+  }
+  return null;
+}
+
+// 画面用: 特殊ルールに使うルールを設定する（input が「なし」なら外す）。設定後の画面データを返す
+function setRuleBind(hidden, input, userId) {
+  return runForClient_('ルールの設定', function () {
+    requireUserId_(userId);
+    const rule = findRuleByHidden_(hidden);
+    if (!isSpecialRule_(rule)) throw userError_('ルールを設定できるのは特殊ルールだけです。');
+    const bind = validateBind_(input, rule[1]);
+    const ctx = loadRuleContext_();
+    const event = findOngoingBoundEvent_(hidden, Date.now(), ctx);
+    if (event) throw userError_('イベント「' + event.title + '」の時間帯は、イベントのルールが使われるため変更できません。');
+
+    const sheet = getOrCreateSheet_(SHEET_RULE_BIND, RULE_BIND_HEADER);
+    const declaredUntil = bind ? getDeclaredUntil_(hidden) : 0;
+    withLock_(function () {
+      const now = Date.now();
+      const row = readBindRow_(sheet, hidden);
+      if (row && row.userid !== userId && now < row.until && describeBind_(row.bind, ctx.rules)) {
+        throw userError_('ほかの人が設定したルールが使われています。新しい待機がなければ ' + formatClock_(row.until) + ' に外れます。');
+      }
+      const until = Math.max(now, declaredUntil) + ruleHoldMs_();
+      const values = bind ? [hidden, userId, JSON.stringify(bind), new Date(until), new Date(now)] : [hidden, '', '', '', ''];
+      if (row) sheet.getRange(row.row, 1, 1, values.length).setValues([values]);
+      else if (bind) sheet.appendRow(values);
+    }, LOCK_TIMEOUT_MS, 'ルールの設定');
+    invalidateRuleBinds_();
+    markRuleUsed_(bind, Date.now());
+    return buildPageData_(rule[0], rule[1], getSnapshot_(false), getEventInfo_(), userId);
+  });
+}
+
+function getDeclaredUntil_(hidden) {
+  const row = readSheetValues_(getSheet_(SHEET_HIDDENTIME)).filter(function (r) { return r[0] === hidden; })[0];
+  return row ? toMs_(row[1]) : 0;
+}
+
+// 新しい待機や参加表明があったら、設定中のルールが外れる時刻を「usedUntil の30分後」まで延ばす（もう外れたものは延ばさない）
+// usedUntil は、待機なら今、参加表明ならその終了時刻。失敗しても、待機や参加表明そのものは成功させる
+function extendRuleBind_(hidden, usedUntil) {
+  if (!isSpecialRule_(findRuleByHidden_(hidden))) return;
+  try {
+    const active = findActiveBind_(hidden, Date.now(), loadRuleContext_());
+    if (!active || active.source !== 'special') return;  // 設定がないか、イベントの時間帯
+    const sheet = getSheet_(SHEET_RULE_BIND);
+    withLock_(function () {
+      const row = readBindRow_(sheet, hidden);
+      if (!row || !row.bind || Date.now() >= row.until) return;
+      const until = usedUntil + ruleHoldMs_();
+      if (until > row.until) sheet.getRange(row.row, 4).setValue(new Date(until));
+    }, LOCK_TIMEOUT_MS, 'ルール設定の延長');
+    invalidateRuleBinds_();
+  } catch (e) {
+    console.error('ルール設定を延ばせませんでした(' + hidden + '): ' + ((e && e.stack) || e));
+  }
+}
+
+
+// ---------------------------------------------------------------------
+//  イベントに紐づけたルール（eventid シートの E 列）
+// ---------------------------------------------------------------------
+
+// { イベントID: 紐づけ }。読めなくてもイベントの一覧は出す
+function readEventBinds_() {
+  const binds = {};
+  try {
+    readSheetValues_(getSheet_(SHEET_EVENTID)).forEach(function (r) {
+      const bind = parseBind_(r[EVENT_BIND_COLUMN - 1]);
+      if (r[0] && bind) binds[r[0]] = bind;
+    });
+  } catch (e) {
+    console.error('イベントに紐づけたルールを読めませんでした: ' + e);
+  }
+  return binds;
+}
+
+function saveEventBind_(eventId, bind) {
+  const sheet = getSheet_(SHEET_EVENTID);
+  const data = readSheetValues_(sheet);
+  for (let i = 0; i < data.length; i++) {
+    if (data[i][0] !== eventId) continue;
+    sheet.getRange(i + 1, EVENT_BIND_COLUMN).setValue(bind ? JSON.stringify(bind) : '');
+    return;
+  }
+}
+
+// Google カレンダーを直接見る人のために、説明の最後にルール名を1行足す（サイトや通知では、この行を除いて使う）
+const EVENT_RULE_LINE = '【紐づけルール】';
+
+function addEventRuleLine_(description, bind) {
+  const info = describeBind_(bind, bind ? getRuleEntries_() : []);
+  const base = removeEventRuleLine_(description);
+  return info ? (base ? base + '\n\n' : '') + EVENT_RULE_LINE + info.name : base;
+}
+
+function removeEventRuleLine_(description) {
+  return String(description || '').replace(/(?:\s|<br>)*【紐づけルール】[^\n]*$/, '');
+}
+
+// 画面用のイベント情報に、紐づけたルールの中身を付ける
+function withBindInfo_(ev, rules) {
+  return Object.assign({}, ev, { bindInfo: describeBind_(ev.bind, rules) });
+}
+
+
+// ---------------------------------------------------------------------
+//  通知に入れるルール
+// ---------------------------------------------------------------------
+
+// 通知に足す行（ルールがなければ空文字）。full=false ならルール名だけ
+function buildBindNotice_(info, full) {
+  if (!info) return '';
+  const lines = ['紐づけルール : ' + escapeDiscord_(info.name)];
+  if (full) {
+    let isCut = false;
+    if (info.type === 'random') {
+      lines.push('ナビカス : ' + info.navi);
+      lines.push('ミニフォルダ : ' + info.slots.map(function (code, i) { return RANDOM_SLOT_NAMES[i] + ' ' + escapeDiscord_(code); }).join(' / '));
+      lines.push('フォルダトレード : ' + (info.trade ? 'あり（レギュラー・タッグ指定なし）' : 'なし'));
+    } else {
+      const chars = Array.from(info.rule.text);  // 絵文字の途中で切らないよう、1文字ずつに分ける
+      isCut = chars.length > RULE_NOTICE_CHARS;
+      lines.push(escapeDiscord_(chars.slice(0, RULE_NOTICE_CHARS).join('')) + (isCut ? '…' : ''));
+    }
+    const url = buildRuleUrl_(info);
+    if (url) lines.push((info.type === 'random' ? 'チップの一覧' : 'ルールの全文') + ' : <' + url + '>');
+    else if (isCut) lines.push('（続きは、サイトの「ルール確認」で見られます）');
+  }
+  return lines.join('\n') + '\n';
+}
+
+// ルールの中身を直接開けるサイトのURL（「設定」シートの siteUrl が空欄なら空文字）
+function buildRuleUrl_(info) {
+  const siteUrl = readConfigValueSafely_('siteUrl');
+  if (!/^https:\/\/\S+$/.test(siteUrl)) return '';
+  const params = (info.type === 'rule')
+    ? { rule: info.rule.id }
+    : { run: info.run, trade: info.trade ? 1 : 0, m1: info.slots[0], m2: info.slots[1], m3: info.slots[2] };
+  const query = Object.keys(params).map(function (key) { return key + '=' + encodeURIComponent(params[key]); }).join('&');
+  return siteUrl + (siteUrl.indexOf('?') === -1 ? '?' : '&') + query;
+}
+
+// 利用者の文章に含まれる Discord の装飾を無効にする
+// （チップコードの「*」が消えたり、別の文字にURLを隠したりできないように。URLはそのまま見せる）
+function escapeDiscord_(text) {
+  return String(text || '').split(/(https?:\/\/[^\s<>]+)/).map(function (part, i) {
+    if (i % 2 === 1) return part;
+    return part.replace(/[\\*_~`|\[\]<>]/g, '\\$&').replace(/^(\s*)([#-])/gm, '$1\\$2');
+  }).join('');
 }

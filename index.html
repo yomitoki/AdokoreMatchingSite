@@ -303,6 +303,240 @@ header button {
   .multiline {
     white-space: pre-wrap;
   }
+
+  /* ===== ルールの紐づけ・登録・確認 ===== */
+  @media (max-width: 940px) {
+    /* ボタンが増えたので、幅の狭い画面では少し小さくする */
+    header h1 { font-size: 18px; }
+    header button { padding: 8px; font-size: 14px; }
+  }
+
+  @media (max-width: 760px) {
+    header { padding: 0 8px; }
+    header button { padding: 8px 6px; font-size: 13px; }
+  }
+
+  .rule-cell {
+    display: flex;
+    flex-wrap: wrap;  /* 幅が足りなければ、設定欄を名前の下へ送る */
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+  }
+
+  /* 右に設定欄が入る行では、名前を「特殊ルール」「[ヨーロッパ]」の間で折り返す */
+  .rule-cell.has-bind .rule-name {
+    width: min-content;
+    word-break: keep-all;
+  }
+
+  /* 列の幅はルール名だけで決まるようにする（設定欄で列が広がると、ほかの列のボタンが折り返してしまう） */
+  .rule-bind {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 150px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 6px;
+    font-weight: normal;
+  }
+
+  .rule-bind:empty {
+    display: none;
+  }
+
+  .bind-select {
+    display: flex;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .bind-select select {
+    min-width: 0;
+    max-width: 200px;
+    padding: 4px;
+    font-size: 16px;
+  }
+
+  .bind-select button {
+    flex: none;
+  }
+
+  .bind-note,
+  .event-brief,
+  .small-text {
+    font-size: 12px;
+    line-height: 1.5;
+    color: #555;
+  }
+
+  .bind-note {
+    flex-basis: 100%;
+  }
+
+  .bind-note .link-button {
+    padding: 4px;
+    font-size: 14px;
+  }
+
+  .event-brief {
+    width: 0;         /* 上と同じ理由で、列の幅には影響させない */
+    min-width: 100%;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .event-brief:empty {
+    display: none;
+  }
+
+  .event-brief div {
+    display: -webkit-box;  /* 長い名前で行が伸びすぎないように、1項目4行まで（全文は「イベント情報」で見られる） */
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+
+  .link-button {
+    padding: 2px;
+    border: 0;
+    background: none;
+    color: #0645ad;
+    font-weight: bold;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .rule-body {
+    border: 1px solid #ccc;
+    padding: 12px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+  }
+
+  .rule-body p,
+  .bind-editor p {
+    margin: 0 0 10px;
+  }
+
+  .rule-title {
+    font-size: 16px;
+    font-weight: bold;
+  }
+
+  .radio-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 16px;
+    margin: 0 0 12px;
+  }
+
+  .radio-line label,
+  .slot-line label {
+    white-space: nowrap;
+    cursor: pointer;
+    padding: 3px 0;
+  }
+
+  .slot-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 12px;
+  }
+
+  .bind-editor {
+    margin: 12px 0;
+  }
+
+  .bind-editor select {
+    max-width: 100%;
+  }
+
+  .chip-table {
+    table-layout: fixed;
+    margin: 12px 0;
+  }
+
+  .chip-table th,
+  .chip-table td {
+    border-color: #ccc;
+    padding: 4px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .chip-table th {
+    background-color: #f4f4f4;
+  }
+
+  .sub-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+
+  .sub-tab[aria-pressed="true"] {
+    font-weight: bold;
+    outline: 2px solid #000;
+    outline-offset: -2px;
+  }
+
+  .form-field {
+    margin: 0 0 14px;
+  }
+
+  .form-field > label {
+    display: block;
+    font-weight: bold;
+  }
+
+  .form-field input,
+  .form-field textarea {
+    box-sizing: border-box;
+    width: 480px;
+    max-width: 100%;
+    font: inherit;
+  }
+
+  #ruleref_toggle::after {
+    content: ' ▼';
+  }
+
+  #ruleref_toggle[aria-expanded="true"]::after {
+    content: ' ▲';
+  }
+
+  .rule-ref {
+    margin-top: 8px;
+    padding: 12px;
+    background-color: #f4f4f4;
+  }
+
+  .rule-ref p {
+    margin: 0 0 10px;
+  }
+
+  .rule-ref select {
+    max-width: 100%;
+    padding: 4px;
+    font-size: 16px;
+  }
+
+  .rule-ref .rule-body {
+    background-color: #fff;
+  }
+
+  .form-error {
+    color: #c62828;
+    font-weight: bold;
+  }
 </style>
 </head>
 
@@ -310,6 +544,8 @@ header button {
   <header>
     <h1>アドコレ対戦詳細</h1>
     <div class="button-group">
+      <button type="button" onclick="Rulecheck_popup()">ルール確認</button>
+      <button type="button" onclick="Ruleregister_popup()">ルール登録</button>
       <button type="button" onclick="Eventcalendar_popup()">イベントカレンダー</button>
       <button type="button" onclick="Eventsetting_popup()">イベントの作成・更新・削除</button>
     </div>
@@ -509,6 +745,9 @@ header button {
                 </select>
               </p>
 
+              <!-- 紐づけるルール（登録したルールか、exe6 ならランダムバトル） -->
+              <div id="insertbind"></div>
+
               <!-- 説明フィールド -->
               <p>説明:</p>
               <textarea id="description" rows="4" cols="50" maxlength="5000"></textarea><br>
@@ -519,6 +758,122 @@ header button {
               <div id="update-myevents"></div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- 特殊ルールの設定（exe6） -->
+      <div id="rulebind_popup" class="popup">
+        <div class="popup-content">
+          <span id="close_rulebind_popupBtn" class="close-btn">&times;</span>
+          <h2 id="rulebind_title">特殊ルールの設定</h2>
+          <div id="rulebind_body"></div>
+        </div>
+      </div>
+
+      <!-- 特殊ルールを設定しようとしたときに、近いイベントを知らせる -->
+      <div id="eventnotice_popup" class="popup">
+        <div class="popup-content">
+          <span id="close_eventnotice_popupBtn" class="close-btn">&times;</span>
+          <h2 id="eventnotice_title">イベントが予定されています</h2>
+          <div id="eventnotice_body"></div>
+          <div class="event-actions">
+            <button type="button" id="eventnotice_continue">設定を続ける</button>
+            <button type="button" id="eventnotice_cancel">やめる</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ルール確認（見るだけ） -->
+      <div id="rulecheck_popup" class="popup">
+        <div class="popup-content">
+          <span id="close_rulecheck_popupBtn" class="close-btn">&times;</span>
+          <h2>ルール確認</h2>
+          <div id="rulecheck_tabs" class="sub-tabs">
+            <button type="button" class="sub-tab" data-tab="rulecheck-list">オリジナルルール</button>
+            <button type="button" class="sub-tab" data-tab="rulecheck-random">ランダムバトル（exe6）</button>
+          </div>
+          <div id="rulecheck-list">
+            <p><label>バージョン:
+              <select id="rulecheck_version">
+                <option value="exe1">exe1</option>
+                <option value="exe2">exe2</option>
+                <option value="exe3">exe3</option>
+                <option value="exe4">exe4</option>
+                <option value="exe5">exe5</option>
+                <option value="exe6">exe6</option>
+              </select>
+            </label></p>
+            <div id="rulecheck_rules"></div>
+          </div>
+          <div id="rulecheck-random" hidden></div>
+        </div>
+      </div>
+
+      <!-- ルール登録 -->
+      <div id="ruleregister_popup" class="popup">
+        <div class="popup-content">
+          <span id="close_ruleregister_popupBtn" class="close-btn">&times;</span>
+          <h2>ルール登録</h2>
+          <div id="ruleregister_tabs" class="sub-tabs">
+            <button type="button" class="sub-tab" data-tab="ruleregister-form">ルールの登録</button>
+            <button type="button" class="sub-tab" data-tab="ruleregister-mine">登録済みの変更・削除</button>
+          </div>
+          <div id="ruleregister-form">
+            <p id="ruleform_title" class="rule-title"></p>
+            <div class="radio-line" role="radiogroup" aria-label="対象バージョン">
+              <strong>対象バージョン：</strong>
+              <label><input type="radio" name="ruleform_version" value="exe1"> exe1</label>
+              <label><input type="radio" name="ruleform_version" value="exe2"> exe2</label>
+              <label><input type="radio" name="ruleform_version" value="exe3"> exe3</label>
+              <label><input type="radio" name="ruleform_version" value="exe4"> exe4</label>
+              <label><input type="radio" name="ruleform_version" value="exe5"> exe5</label>
+              <label><input type="radio" name="ruleform_version" value="exe6"> exe6</label>
+            </div>
+            <div class="form-field">
+              <button type="button" id="ruleref_toggle" aria-expanded="false">ほかのルールを参考にする</button>
+              <div id="ruleref_box" class="rule-ref" hidden>
+                <p><label>バージョン:
+                  <select id="ruleref_version">
+                    <option value="exe1">exe1</option>
+                    <option value="exe2">exe2</option>
+                    <option value="exe3">exe3</option>
+                    <option value="exe4">exe4</option>
+                    <option value="exe5">exe5</option>
+                    <option value="exe6">exe6</option>
+                  </select>
+                </label></p>
+                <div id="ruleref_rules"></div>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="ruleform_name">ルール名</label>
+              <input type="text" id="ruleform_name" maxlength="50">
+            </div>
+            <div class="form-field">
+              <label for="ruleform_text">テキスト</label>
+              <textarea id="ruleform_text" rows="5" maxlength="2000"></textarea>
+            </div>
+            <div class="form-field">
+              <label for="ruleform_link">構築説明リンク</label>
+              <input type="text" inputmode="url" id="ruleform_link" maxlength="500" placeholder="https://">
+              <div class="small-text">SNSやYouTube、Noteなど。リンク先を確認の上アクセスすること</div>
+              <div id="ruleform_link_error" class="form-error" role="alert"></div>
+            </div>
+            <div class="form-field">
+              <label for="ruleform_sns">SNSリンク</label>
+              <input type="text" inputmode="url" id="ruleform_sns" maxlength="500" placeholder="https://">
+              <div class="small-text">配信誘導や、構築説明リンクの信用性のために使用してください</div>
+              <div id="ruleform_sns_error" class="form-error" role="alert"></div>
+            </div>
+            <p class="notice">短縮URLは登録できません。https:// で始まる、開く先のURLをそのまま貼ってください。</p>
+            <p><strong>登録後の見え方</strong></p>
+            <div id="ruleform_preview"></div>
+            <div class="event-actions">
+              <button type="button" id="ruleform_button">ルールを登録</button>
+              <button type="button" id="ruleform_cancel" hidden>変更をやめる</button>
+            </div>
+          </div>
+          <div id="ruleregister-mine" hidden></div>
         </div>
       </div>
 
@@ -539,7 +894,15 @@ header button {
   const WAIT_SECONDS = 300;         // 待機の有効時間（サーバー側の自動解除と同じ5分）
   const VERSION_LIST = ['exe1', 'exe2', 'exe3', 'exe4', 'exe5', 'exe6'];
   const SUB_TABLES = [['table1', 'Switch'], ['table2', 'PS4/PS5'], ['table3', 'Steam']];
-  const POPUP_IDS = ['detail_popup', 'eventsetting_popup', 'eventdetail_popup', 'eventcalendar_popup'];
+  const POPUP_IDS = ['detail_popup', 'eventsetting_popup', 'eventdetail_popup', 'eventcalendar_popup', 'rulebind_popup', 'eventnotice_popup', 'rulecheck_popup', 'ruleregister_popup'];
+  const EVENT_NOTICE_MS = 60 * 60 * 1000;          // 特殊ルールを設定するとき、開始の何分前からイベントを知らせるか（1時間）
+  const RANDOM_BATTLE_VERSION = 'exe6';            // ランダムバトルを選べるバージョン
+  const RANDOM_SLOT_NAMES = ['上', '中', '下'];
+  const RANDOM_FOLDER_SIZE = 30;
+  // 行き先が見えない短縮URL（code.gs の SHORT_URL_HOSTS と同じ内容にする）
+  const SHORT_URL_HOSTS = ['bit.ly', 't.co', 'tinyurl.com', 'goo.gl', 'ow.ly', 'is.gd', 'v.gd', 'x.gd', 'buff.ly', 'cutt.ly', 'rebrand.ly',
+    'lnkd.in', 'amzn.to', 'amzn.asia', 'onl.bz', 'onl.la', 'onl.tw', 'ux.nu', 'urx.space', '00m.in', 'qr.paps.jp', 't.ly', 'tiny.cc', 'rb.gy',
+    's.id', 'shorturl.at', 'bit.do', 'lin.ee', 'forms.gle'];
 
   const gametypeSelect = document.getElementById('gametypes');
   const versionSelect = document.getElementById('versions');
@@ -558,6 +921,15 @@ header button {
     eventsSeq: 0,
     myEventsSeq: 0,
     addRequestId: null,  // イベント追加の二重登録防止用ID
+    ruleOptions: [],     // 表示中のバージョンで選べる登録ルール（特殊ルールのプルダウン用）
+    ruleLists: {},       // バージョン → 登録ルールの一覧（Promise）
+    randomData: null,    // ランダムバトルの候補とチップ（Promise）
+    checkRandom: newRandomValue(),  // 「ルール確認」のランダムバトルで選んでいる内容
+    insertBind: null,    // イベント追加フォームの、ルールの選択欄
+    editorSeq: 0,
+    afterEventNotice: null,  // イベントのお知らせで「設定を続ける」を押したあとの処理
+    ruleEditId: '',      // 変更中のルール（新規登録なら空）
+    myRulesSeq: 0,
     timerEndsAt: 0,
     timerInterval: null,
     storageWarned: false,
@@ -720,7 +1092,7 @@ header button {
     clearTimeout(state.pollTimer);  // 通信中は自動更新を割り込ませない（終わったら finally で再予約）
     if (options.showLoading) setSyncStatus('loading');
     try {
-      const data = await callServer('getPageData', view.gametype, view.version);
+      const data = await callServer('getPageData', view.gametype, view.version, getUserId());
       if (seq !== state.pageSeq) return;  // 後から出した要求があるので、この応答は捨てる
       applyPageData(data);
       state.pollDelay = basePollInterval();
@@ -779,6 +1151,7 @@ header button {
 
   function applyPageData(data) {
     if (data.calendarId) state.calendarId = data.calendarId;
+    state.ruleOptions = data.ruleOptions || [];
     renderMainTable(data);
     renderVersionCounts(data.versionCounts, data);
     const notice = document.getElementById('page-notice');
@@ -805,9 +1178,20 @@ header button {
     return jst.toISOString().slice(0, 16);  // "YYYY-MM-DDTHH:mm"（日本時間）
   }
 
+  // 「21:00」「12/26(土) 21:00」の形。今日なら時刻だけ（todayText を渡すと頭に付ける）
+  function formatWhen(value, todayText) {
+    const d = new Date(value);
+    const pad = n => String(n).padStart(2, '0');
+    const time = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (d.toDateString() === new Date().toDateString()) return (todayText || '') + time;
+    return (d.getMonth() + 1) + '/' + d.getDate() + '(' + '日月火水木金土'.charAt(d.getDay()) + ') ' + time;
+  }
+
   function createRuleRow(row) {
     const tr = el('tr', { dataset: { hidden: row.hidden } });
-    tr.appendChild(el('td', { className: 'col-rule' }));
+    tr.appendChild(el('td', { className: 'col-rule' }, [
+      el('div', { className: 'rule-cell' }, [el('span', { className: 'rule-name' }), el('div', { className: 'rule-bind' })]),
+    ]));
     tr.appendChild(el('td', null, [
       el('button', { type: 'button', dataset: { action: 'wait', button: 'button1' }, text: '親待機' }),
       el('span', { className: 'count1' }),
@@ -829,18 +1213,18 @@ header button {
     ]));
     tr.appendChild(el('td', null, [
       el('button', { type: 'button', className: 'btn-events', dataset: { action: 'events' }, text: 'イベント情報' }),
+      el('div', { className: 'event-brief' }),
     ]));
     return tr;
   }
 
   function updateRuleRow(tr, row) {
-    setText(tr.querySelector('.col-rule'), row.rule);
+    setText(tr.querySelector('.rule-name'), row.rule);
+    renderRuleBind(tr, row);
     setText(tr.querySelector('.count1'), ' ' + row.accessnum1);
     setText(tr.querySelector('.count2'), ' ' + row.accessnum2);
     setText(tr.querySelector('.col-declaration'), row.exbutton2);
-    const eventButton = tr.querySelector('.btn-events');
-    if (row.eventCount === null || row.eventCount === undefined) setText(eventButton, 'イベント情報');
-    else setText(eventButton, row.eventCount > 0 ? 'イベントあり' : 'イベントなし');
+    renderEventBrief(tr, row);
     tr.classList.toggle('has-waiting', (row.accessnum1 + row.accessnum2) > 0);
 
     // ページを開いたままでも、通知時刻の初期値が過去にならないようにする（入力中は触らない）
@@ -848,6 +1232,25 @@ header button {
     if (timeInput && document.activeElement !== timeInput && (!timeInput.value || timeInput.value < jstInputValue(0))) {
       timeInput.value = jstInputValue(30);
     }
+  }
+
+  // 開催中なら「イベントあり」、まだなら「イベント予定」。その下に、いつ・どのイベント・どのルールかを出す
+  function renderEventBrief(tr, row) {
+    const button = tr.querySelector('.btn-events');
+    if (row.eventCount === null || row.eventCount === undefined) setText(button, 'イベント情報');
+    else setText(button, row.eventCurrent ? 'イベントあり' : (row.eventNext ? 'イベント予定' : 'イベントなし'));
+
+    const lines = [];
+    const add = (ev, when) => {
+      lines.push(when, ev.title);
+      if (ev.rule) lines.push('ルール: ' + ev.rule);
+    };
+    if (row.eventCurrent) add(row.eventCurrent, '開催中（' + formatWhen(row.eventCurrent.endTime) + 'まで）');
+    if (row.eventNext) add(row.eventNext, (row.eventCurrent ? '次は ' : '') + formatWhen(row.eventNext.startTime, '今日 ') + 'から');
+    const box = tr.querySelector('.event-brief');
+    if (box.textContent === lines.join('')) return;
+    box.textContent = '';
+    lines.forEach(line => box.appendChild(el('div', { text: line, title: line })));
   }
 
   // 行は hidden ごとに使い回す（入力中の日時や処理中のボタンを消さないため）
@@ -897,6 +1300,15 @@ header button {
         break;
       case 'rule-detail':
         openRuleDetail(hidden);
+        break;
+      case 'bind-apply':
+        applyInlineBind(button, hidden, tr.querySelector('.rule-bind select'));
+        break;
+      case 'bind-open':
+        noticeNearEvents(hidden, '', noticed => openRuleBind(hidden, noticed));
+        break;
+      case 'bind-release':
+        applyRuleBind(button, hidden, { type: 'none' });
         break;
       case 'events':
         openRuleEvents(hidden);
@@ -1045,6 +1457,10 @@ header button {
     ['close_eventsetting_popupBtn', 'eventsetting_popup'],
     ['close_eventcalendar_popupBtn', 'eventcalendar_popup'],
     ['close_eventdetail_popupBtn', 'eventdetail_popup'],
+    ['close_rulebind_popupBtn', 'rulebind_popup'],
+    ['close_eventnotice_popupBtn', 'eventnotice_popup'],
+    ['close_rulecheck_popupBtn', 'rulecheck_popup'],
+    ['close_ruleregister_popupBtn', 'ruleregister_popup'],
   ].forEach(([buttonId, popupId]) => {
     document.getElementById(buttonId).addEventListener('click', event => {
       event.preventDefault();
@@ -1071,15 +1487,22 @@ header button {
   function openRuleDetail(hidden) {
     const row = state.rows.get(hidden);
     const details = row ? row.details : null;
+    const nodes = [];
+    if (row && row.bind) nodes.push(buildBindBody(row.bind), el('p', { className: 'small-text', text: bindNote(row) }));
+    if (details && details.length > 0) {
+      details.forEach(rule => nodes.push(el('p', { text: rule })));
+    } else if (nodes.length === 0) {
+      const text = row && row.isSpecial ? 'ルールが設定されていません。\n「特殊ルール」の右の欄から設定できます。'
+        : details ? 'ルールが設定されていません。\n制限なしにて募集してください。' : '制限がありません。';
+      nodes.push(el('p', { className: 'multiline', text: text }));
+    }
+    showDetail(nodes);
+  }
+
+  function showDetail(nodes) {
     const box = document.getElementById('detailTable');
     box.textContent = '';
-    if (!details) {
-      box.appendChild(el('p', { text: '制限がありません。' }));
-    } else if (details.length === 0) {
-      box.appendChild(el('p', { className: 'multiline', text: 'ルールが設定されていません。\n制限なしにて募集してください。' }));
-    } else {
-      details.forEach(rule => box.appendChild(el('p', { text: rule })));
-    }
+    nodes.forEach(node => box.appendChild(node));
     openPopup('detail_popup');
   }
 
@@ -1109,10 +1532,11 @@ header button {
     toggleInfo.textContent = details.hidden ? '（クリックして詳細を表示）' : '（詳細を非表示）';
   }
 
-  function buildDetails(description) {
+  function buildDetails(description, bindInfo) {
     const details = el('div', null, [
       el('p', null, [el('strong', { text: '説明:' }), el('br'), el('span', { className: 'multiline', text: description || '' })]),
     ]);
+    if (bindInfo) details.appendChild(buildBindBody(bindInfo));
     details.hidden = true;
     return details;
   }
@@ -1145,8 +1569,9 @@ header button {
       const summaryText = ev.title + ' ' + start.toLocaleDateString() + ' ' + start.toLocaleTimeString([], timeOptions) + ' - ' + end.toLocaleTimeString([], timeOptions);
 
       const toggleInfo = el('span', { className: 'toggle-info', text: '（クリックして詳細を表示）' });
-      const summary = el('div', { className: 'event-summary' }, [el('strong', { text: summaryText }), el('br'), toggleInfo]);
-      const details = buildDetails(ev.description);
+      const summary = el('div', { className: 'event-summary' }, [el('strong', { text: summaryText }), el('br')]
+        .concat(ev.bindInfo ? ['ルール: ' + ev.bindInfo.name, el('br')] : [], [toggleInfo]));
+      const details = buildDetails(ev.description, ev.bindInfo);
       summary.addEventListener('click', () => toggleDetails(details, toggleInfo));
 
       const count = el('span', { className: 'participant-count', text: String(ev.participantCount || 0) });
@@ -1180,6 +1605,8 @@ header button {
   function Eventsetting_popup() {
     openPopup('eventsetting_popup');
     loadRuleOptions();
+    clearRuleLists();
+    state.insertBind.refresh();
   }
 
   function fillRuleOptions(select, rules) {
@@ -1209,6 +1636,7 @@ header button {
 
   insertplatform.addEventListener('change', loadRuleOptions);
   insertversion.addEventListener('change', loadRuleOptions);
+  insertversion.addEventListener('change', () => state.insertBind.setVersion(insertversion.value));
 
   function validateRange(startValue, endValue) {
     if (!startValue || !endValue) return '開始日時と終了日時を入力してください。';
@@ -1237,9 +1665,10 @@ header button {
       version: insertversion.value,
       rule: document.getElementById('insertrule').value,
       description: document.getElementById('description').value,
+      bind: state.insertBind.collect(),
     };
     const problem = !eventData.title ? 'タイトルを入力してください。'
-      : (validateRange(eventData.startTime, eventData.endTime) || (!eventData.rule ? 'ルールを選択してください。' : ''));
+      : (validateRange(eventData.startTime, eventData.endTime) || (!eventData.rule ? 'ルールを選択してください。' : state.insertBind.problem()));
     if (problem) {
       showToast(problem, 'error');
       return;
@@ -1312,12 +1741,14 @@ header button {
       const startInput = el('input', { type: 'datetime-local', value: toLocalInputValue(new Date(ev.startTime)) });
       const endInput = el('input', { type: 'datetime-local', value: toLocalInputValue(new Date(ev.endTime)) });
       const times = el('div', null, [el('p', null, ['開始日時: ', startInput]), el('p', null, ['終了日時: ', endInput])]);
+      let isBindChanged = false;
+      const bindEditor = createBindEditor(ev.version, ev.bindInfo, 'none', () => { isBindChanged = true; });
 
       const updateButton = el('button', { type: 'button', text: '更新' });
       updateButton.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-        updateMyEvent(updateButton, ev, startInput.value, endInput.value);
+        updateMyEvent(updateButton, ev, startInput.value, endInput.value, isBindChanged ? bindEditor : null);
       });
       const deleteButton = el('button', { type: 'button', text: '削除' });
       deleteButton.addEventListener('click', event => {
@@ -1327,7 +1758,7 @@ header button {
       });
 
       box.appendChild(el('h3', { text: 'イベント ' + (index + 1) }));
-      box.appendChild(el('div', null, [summary, details, times, el('div', { className: 'event-actions' }, [updateButton, deleteButton])]));
+      box.appendChild(el('div', null, [summary, details, times, bindEditor.element, el('div', { className: 'event-actions' }, [updateButton, deleteButton])]));
       box.appendChild(el('hr'));
     });
   }
@@ -1344,15 +1775,18 @@ header button {
     };
   }
 
-  function updateMyEvent(button, ev, startValue, endValue) {
-    const problem = validateRange(startValue, endValue);
+  // bindEditor は、紐づけるルールを変えたときだけ渡す（渡さなければ今のまま）
+  function updateMyEvent(button, ev, startValue, endValue, bindEditor) {
+    const problem = validateRange(startValue, endValue) || (bindEditor ? bindEditor.problem() : '');
     if (problem) {
       showToast(problem, 'error');
       return;
     }
+    const payload = buildEventPayload(ev, startValue, endValue);
+    if (bindEditor) payload.bind = bindEditor.collect();
     withBusy(button, '更新中…', async () => {
       try {
-        const response = await callServer('updateCalendarEvent', ev.eventid, buildEventPayload(ev, startValue, endValue), getUserId());
+        const response = await callServer('updateCalendarEvent', ev.eventid, payload, getUserId());
         if (response && response.success) {
           showToast(response.message, 'success');
           loadMyEvents();
@@ -1386,8 +1820,802 @@ header button {
 
 
   // =====================================================================
+  //  ルールの中身の表示（ルール詳細・ルール確認・イベント・登録画面で共用）
+  // =====================================================================
+
+  // 表示する文字が、そのまま開くURLになるリンク（別の文字には置き換えない）。行き先のサイト名は太字にする
+  function buildLink(url) {
+    let target = null;
+    try {
+      target = new URL(url);
+    } catch (e) {
+      // 下で、ただの文字として出す
+    }
+    if (!target || target.protocol !== 'https:' || target.username || target.password) {
+      return el('span', { className: 'rule-url', text: url });
+    }
+    return el('a', { className: 'rule-url', href: target.href, target: '_blank', rel: 'noopener noreferrer' }, [
+      'https://', el('strong', { text: target.host }), target.href.slice(target.origin.length),
+    ]);
+  }
+
+  function buildRuleBody(rule) {
+    const box = el('div', { className: 'rule-body' }, [
+      el('p', { className: 'rule-title', text: rule.name }),
+      el('p', { className: 'multiline', text: rule.text }),
+    ]);
+    [['構築説明リンク', rule.link], ['SNSリンク', rule.sns]].forEach(([label, url]) => {
+      if (url) box.appendChild(el('p', null, [el('strong', { text: label }), el('br'), buildLink(url)]));
+    });
+    if (rule.link || rule.sns) box.appendChild(el('p', { className: 'notice', text: 'リンク先を確認の上アクセスすること' }));
+    return box;
+  }
+
+  function buildTradeNotice() {
+    return el('p', { className: 'notice', text: 'フォルダトレードありのため、レギュラー・タッグ指定なし' });
+  }
+
+  // 選ばれた3つのミニフォルダの中身（チップ）を横に並べた表
+  function buildChipTable(slots, data) {
+    const columns = slots.map(code => data.folders[code] || []);
+    const total = columns.reduce((sum, chips) => sum + chips.length, 0);
+    const body = el('tbody');
+    for (let i = 0; i < Math.max(...columns.map(chips => chips.length)); i++) {
+      body.appendChild(el('tr', null, columns.map(chips => el('td', { text: chips[i] ? chips[i].join(' ') : '' }))));
+    }
+    const box = el('div', null, [
+      el('table', { className: 'chip-table' }, [
+        el('thead', null, [el('tr', null, slots.map((code, i) => el('th', { text: RANDOM_SLOT_NAMES[i] + '：' + code })))]),
+        body,
+      ]),
+    ]);
+    if (total !== RANDOM_FOLDER_SIZE) {
+      box.appendChild(el('p', { className: 'notice', text: 'チップが' + RANDOM_FOLDER_SIZE + '枚になりません（' + total + '枚）。ミニフォルダのシートを確認してください。' }));
+    }
+    return box;
+  }
+
+  function randomBattleName(run, trade) {
+    return 'ランダムバトル ラン' + run + '（フォルダトレード' + (trade ? 'あり' : 'なし') + '）';
+  }
+
+  function buildRandomBody(bind) {
+    const navi = el('p', { text: 'ナビカス：' + (bind.navi || '') });
+    const chips = el('div', { text: 'チップを読み込み中…' });
+    loadRandomData().then(data => {
+      const run = data.runs.filter(r => r.run === bind.run)[0];
+      if (run) navi.textContent = 'ナビカス：' + run.navi;
+      chips.textContent = '';
+      chips.appendChild(buildChipTable(bind.slots, data));
+    }).catch(error => {
+      chips.textContent = 'チップを読み込めませんでした: ' + errorMessage(error);
+    });
+    const box = el('div', { className: 'rule-body' }, [el('p', { className: 'rule-title', text: randomBattleName(bind.run, bind.trade) }), navi]);
+    if (bind.trade) box.appendChild(buildTradeNotice());
+    box.appendChild(chips);
+    return box;
+  }
+
+  function buildBindBody(bind) {
+    return bind.type === 'rule' ? buildRuleBody(bind.rule) : buildRandomBody(bind);
+  }
+
+  // ランごとの候補とチップ。最初に必要になったときに1回だけ読み込む
+  function loadRandomData() {
+    if (!state.randomData) {
+      state.randomData = callServer('getRandomBattleData').catch(error => {
+        state.randomData = null;  // 次に開いたときに読み直せるようにする
+        throw error;
+      });
+    }
+    return state.randomData;
+  }
+
+  // バージョンごとの登録ルール。ポップアップを開くたびに読み直す（clearRuleLists で破棄する）
+  function loadRuleList(version) {
+    if (!state.ruleLists[version]) {
+      const request = callServer('getRuleList', version, getUserId()).catch(error => {
+        if (state.ruleLists[version] === request) delete state.ruleLists[version];
+        throw error;
+      });
+      state.ruleLists[version] = request;
+    }
+    return state.ruleLists[version];
+  }
+
+  function clearRuleLists() {
+    state.ruleLists = {};
+  }
+
+
+  // =====================================================================
+  //  ルールの選択欄（特殊ルールの設定・イベント・ルール確認で共用）
+  // =====================================================================
+  function radioLine(name, label, options, current, onSelect) {
+    const line = el('div', { className: 'radio-line', role: 'radiogroup', 'aria-label': label }, [el('strong', { text: label + '：' })]);
+    options.forEach(([value, text]) => {
+      const input = el('input', { type: 'radio', name: name, id: name + '-' + value, checked: value === current });
+      input.addEventListener('change', () => onSelect(value));
+      line.appendChild(el('label', null, [input, ' ' + text]));
+    });
+    return line;
+  }
+
+  // 欄を作り直しても、操作していた場所（フォーカス）を保つ
+  function redrawKeepingFocus(box, draw) {
+    const focusedId = document.activeElement ? document.activeElement.id : '';
+    box.textContent = '';
+    draw();
+    const target = focusedId ? document.getElementById(focusedId) : null;
+    if (target && target !== document.activeElement && box.contains(target)) target.focus({ preventScroll: true });
+  }
+
+  function newRandomValue() {
+    return { run: 1, trade: true, mode: 'draw', slots: ['', '', ''] };
+  }
+
+  // 上・中・下の順に、まだ選んでいない候補から1つずつ引く。3つそろわなければ引き直す（TradeTool と同じ決め方）
+  function drawSlots(run) {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const picked = [];
+      run.slots.forEach(codes => {
+        const rest = codes.filter(code => picked.indexOf(code) === -1);
+        if (rest.length > 0) picked.push(rest[Math.floor(Math.random() * rest.length)]);
+      });
+      if (picked.length === run.slots.length) return picked;
+    }
+    return null;
+  }
+
+  // ラン・フォルダトレード・ミニフォルダを選ぶ欄。value を書き換えて onChange を呼ぶ（呼ばれた側が欄を作り直す）
+  function buildRandomEditor(prefix, value, data, onChange) {
+    const run = data.runs.filter(r => r.run === value.run)[0];
+    const change = values => {
+      Object.assign(value, values);
+      onChange();
+    };
+    const box = el('div', null, [
+      radioLine(prefix + '-run', 'ラン', data.runs.map(r => [r.run, 'ラン' + r.run]), value.run, v => change({ run: v, slots: ['', '', ''] })),
+      el('p', { text: 'ナビカス：' + run.navi }),
+      radioLine(prefix + '-trade', 'フォルダトレード', [[true, 'あり'], [false, 'なし']], value.trade, v => change({ trade: v })),
+    ]);
+    if (value.trade) box.appendChild(buildTradeNotice());
+    box.appendChild(radioLine(prefix + '-mode', 'ミニフォルダ', [['draw', 'ランダムで決める'], ['pick', '3つを選ぶ']], value.mode, v => change({ mode: v })));
+
+    if (value.mode === 'pick') {
+      box.appendChild(el('p', { className: 'slot-line' }, RANDOM_SLOT_NAMES.map((name, i) => {
+        const select = el('select', { id: prefix + '-slot' + i }, [el('option', { value: '', text: '選んでください' })]);
+        run.slots[i].forEach(code => {
+          // ほかの枠で選んだものは、同じフォルダを2回使えないので選べなくする
+          select.appendChild(el('option', { value: code, text: code, disabled: value.slots.some((used, j) => j !== i && used === code) }));
+        });
+        select.value = value.slots[i];
+        select.addEventListener('change', () => change({ slots: value.slots.map((used, j) => (j === i ? select.value : used)) }));
+        return el('label', null, [name + ' ', select]);
+      })));
+    } else {
+      const button = el('button', { type: 'button', id: prefix + '-draw', text: value.slots.every(Boolean) ? '引き直す' : '抽選する' });
+      button.addEventListener('click', () => {
+        const slots = drawSlots(run);
+        if (slots) change({ slots: slots });
+        else showToast('条件に合うミニフォルダを3つ選べませんでした。', 'error');
+      });
+      box.appendChild(el('p', null, [button]));
+    }
+    if (value.slots.every(Boolean)) box.appendChild(buildChipTable(value.slots, data));
+    return box;
+  }
+
+  // 「なし / オリジナルルール / ランダムバトル」を選ぶ欄。ランダムバトルは exe6 だけに出る
+  //   current: いまの紐づけ（なければ null）  defaultType: 紐づけがないときに最初に選んでおく種類
+  function createBindEditor(version, current, defaultType, onChange) {
+    const prefix = 'bind' + (++state.editorSeq);
+    const box = el('div', { className: 'bind-editor' });
+    const random = newRandomValue();
+    let type = current ? current.type : defaultType;
+    let ruleId = '';
+    let loaded = null;    // 読み込んだ候補 { type, data }
+    let problemText = '';
+    if (current && current.type === 'rule') ruleId = current.rule.id;
+    if (current && current.type === 'random') Object.assign(random, { run: current.run, trade: current.trade, slots: current.slots.slice() });
+
+    const changed = () => {
+      draw();
+      if (onChange) onChange();
+    };
+
+    function draw() {
+      redrawKeepingFocus(box, () => {
+        const types = [['none', 'なし'], ['rule', 'オリジナルルール']];
+        if (version === RANDOM_BATTLE_VERSION) types.push(['random', 'ランダムバトル']);
+        box.appendChild(radioLine(prefix + '-type', '紐づけるルール', types, type, v => {
+          type = v;
+          changed();
+          load();
+        }));
+        if (type === 'none') return;
+        if (!loaded || loaded.type !== type) {
+          box.appendChild(el('p', { text: problemText || '読み込み中…' }));
+        } else if (type === 'random') {
+          box.appendChild(buildRandomEditor(prefix, random, loaded.data, changed));
+        } else {
+          drawRuleSelect(loaded.data);
+        }
+      });
+    }
+
+    function drawRuleSelect(rules) {
+      if (rules.length === 0) {
+        box.appendChild(el('p', { text: version + ' 用のルールはまだありません。画面上部の「ルール登録」から登録できます。' }));
+        return;
+      }
+      const select = el('select', { id: prefix + '-rule' }, [el('option', { value: '', text: '選んでください' })]);
+      rules.forEach(rule => select.appendChild(el('option', { value: rule.id, text: rule.name })));
+      const selected = rules.filter(rule => rule.id === ruleId)[0];
+      select.value = selected ? ruleId : '';
+      select.addEventListener('change', () => {
+        ruleId = select.value;
+        changed();
+      });
+      box.appendChild(el('p', null, [el('label', null, ['ルール名: ', select])]));
+      if (selected) box.appendChild(buildRuleBody(selected));
+    }
+
+    function load() {
+      if (type === 'none' || (loaded && loaded.type === type)) return;
+      const wanted = { type: type, version: version };
+      const isCurrent = () => wanted.type === type && wanted.version === version;
+      problemText = '';
+      (type === 'random' ? loadRandomData() : loadRuleList(version)).then(data => {
+        if (!isCurrent()) return;  // 待っている間に選び直された
+        loaded = { type: type, data: data };
+        draw();
+      }).catch(error => {
+        if (!isCurrent()) return;
+        problemText = '読み込めませんでした: ' + errorMessage(error);
+        draw();
+      });
+    }
+
+    draw();
+    load();
+    return {
+      element: box,
+      // 開き直したとき用。選んだ内容はそのままで、候補だけ読み直す
+      refresh() {
+        loaded = null;
+        draw();
+        load();
+      },
+      setVersion(newVersion) {
+        if (newVersion === version) return;
+        version = newVersion;
+        ruleId = '';
+        if (type === 'random' && version !== RANDOM_BATTLE_VERSION) type = 'none';
+        if (loaded && loaded.type === 'rule') loaded = null;
+        draw();
+        load();
+      },
+      // 足りないところがあれば、その説明を返す
+      problem() {
+        if (type === 'rule' && !(loaded && loaded.type === 'rule' && loaded.data.some(rule => rule.id === ruleId))) return '紐づけるルールを選んでください。';
+        if (type === 'random' && !random.slots.every(Boolean)) return 'ミニフォルダを3つ決めてください。';
+        return '';
+      },
+      collect() {
+        if (type === 'rule') return { type: 'rule', id: ruleId };
+        if (type === 'random') return { type: 'random', run: random.run, trade: random.trade, slots: random.slots.slice() };
+        return { type: 'none' };
+      },
+    };
+  }
+
+
+  // =====================================================================
+  //  特殊ルールの設定（exe1〜5は表のプルダウン、exe6は別画面）
+  // =====================================================================
+
+  // hidden は「環境_バージョン_hiddenN」の形
+  function versionOfHidden(hidden) {
+    return hidden.split('_')[1];
+  }
+
+  // ルール名の右に、いま使われているルールと設定用のボタンを出す
+  function renderRuleBind(tr, row) {
+    const box = tr.querySelector('.rule-bind');
+    const usesPopup = versionOfHidden(row.hidden) === RANDOM_BATTLE_VERSION;
+    const options = row.canBind && !usesPopup ? state.ruleOptions : [];
+    const key = JSON.stringify([row.bind, row.canBind, options]);
+    const oldSelect = box.querySelector('select');
+    if (box.dataset.key === key) return;                              // 変わっていなければ作り直さない
+    if (oldSelect && document.activeElement === oldSelect) return;    // 選んでいる最中は触らない（次の更新で反映する）
+    const picking = oldSelect && oldSelect.value !== oldSelect.dataset.saved ? oldSelect.value : null;
+    box.textContent = '';
+    box.dataset.key = key;
+
+    const bind = row.bind;
+    if (bind && (usesPopup || !row.canBind)) {
+      box.appendChild(el('button', { type: 'button', className: 'link-button', dataset: { action: 'rule-detail' }, text: bind.name, title: 'クリックで詳細を表示' }));
+    }
+    if (row.canBind && usesPopup) {
+      if (!bind) box.appendChild(el('span', { text: 'ルール未設定' }));
+      box.appendChild(el('button', { type: 'button', dataset: { action: 'bind-open' }, text: bind ? 'ルールを変更' : 'ルールを設定' }));
+    } else if (row.canBind) {
+      const saved = bind && bind.type === 'rule' ? bind.rule.id : '';
+      const select = el('select', { 'aria-label': '特殊ルールに使うルール', dataset: { saved: saved } }, [el('option', { value: '', text: '（なし）' })]);
+      options.forEach(rule => select.appendChild(el('option', { value: rule.id, text: rule.name })));
+      const keepsPick = picking === '' || options.some(rule => rule.id === picking);  // 選びかけのものは残す
+      select.value = keepsPick ? picking : saved;
+      box.appendChild(el('div', { className: 'bind-select' }, [select, el('button', { type: 'button', dataset: { action: 'bind-apply' }, text: '設定' })]));
+    }
+    if (bind) {
+      const note = el('span', { className: 'bind-note', text: bindNote(row) });
+      if (row.canBind) note.appendChild(el('button', { type: 'button', className: 'link-button', dataset: { action: 'bind-release' }, text: '今すぐ解除' }));
+      box.appendChild(note);
+    }
+    tr.querySelector('.rule-cell').classList.toggle('has-bind', box.children.length > 0);
+  }
+
+  function bindNote(row) {
+    const bind = row.bind;
+    const until = formatWhen(bind.until);
+    if (bind.source === 'event') return 'イベントのルール（' + until + 'まで）';
+    if (!row.canBind) return '設定した人だけが変更できます（新しい待機がなければ' + until + 'に解除）';
+    return '新しい待機がなければ' + until + 'に解除';
+  }
+
+  // 特殊ルールの設定を変える（bind が「なし」なら解除する）。できたら true を返す
+  async function applyRuleBind(button, hidden, bind) {
+    const releases = bind.type === 'none';
+    const row = state.rows.get(hidden);
+    const waiting = row ? row.accessnum1 + row.accessnum2 : 0;
+    const inUse = waiting > 0 ? 'いま' + waiting + '人が待機中です。' : row && row.exbutton2 === '参加表明あり' ? '参加表明の受付中です。' : '';
+    if (releases && !confirm(inUse + '特殊ルールの設定を解除しますか？')) return false;
+    if (!releases && inUse && !confirm(inUse + 'ほかの人に見えるルールも変わります。変更しますか？')) return false;
+    return withBusy(button, releases ? '解除中…' : '設定中…', async () => {
+      try {
+        const data = await callServer('setRuleBind', hidden, bind, getUserId());
+        applyFreshPageData(data);
+        const now = data.rows.filter(r => r.hidden === hidden)[0];
+        showToast(now && now.bind ? '特殊ルールに「' + now.bind.name + '」を設定しました' : '特殊ルールの設定を解除しました', 'success');
+        return true;
+      } catch (error) {
+        showToast('ルールを' + (releases ? '解除' : '設定') + 'できませんでした: ' + errorMessage(error), 'error');
+        loadPage();
+        return false;
+      }
+    });
+  }
+
+  // 特殊ルールを設定しようとしたとき、その行に開始1時間前から終了までのイベントがあれば、先に知らせる
+  // 「設定を続ける」を押すと next に進む。known は知らせ済みのイベント（同じものは繰り返さない）
+  function noticeNearEvents(hidden, known, next) {
+    const row = state.rows.get(hidden);
+    const events = row ? [row.eventCurrent, row.eventNext].filter(ev => ev && new Date(ev.startTime) - Date.now() <= EVENT_NOTICE_MS) : [];
+    const key = events.map(ev => ev.startTime + ev.title).join();
+    if (!key || key === known) {
+      next(key);
+      return;
+    }
+    const isComing = events.some(ev => new Date(ev.startTime) > Date.now());
+    setText(document.getElementById('eventnotice_title'), isComing ? 'イベントが予定されています' : 'イベントが開催中です');
+    const box = document.getElementById('eventnotice_body');
+    box.textContent = '';
+    events.forEach(ev => box.appendChild(el('div', { className: 'rule-body' }, [
+      el('p', { className: 'rule-title', text: ev.title }),
+      el('p', { text: formatWhen(ev.startTime, '今日 ') + 'から' + formatWhen(ev.endTime) + 'まで' }),
+      el('p', { text: ev.rule ? 'ルール: ' + ev.rule : 'ルールの紐づけなし' }),
+      el('p', { text: ev.rule
+        ? formatWhen(ev.startTime) + 'になると、特殊ルールはこのイベントのルールに切り替わり、終わるまで変更できません。'
+        : 'ここで設定したルールが、イベント中も表示されることがあります。' }),
+    ])));
+    state.afterEventNotice = () => next(key);
+    openPopup('eventnotice_popup');
+    document.getElementById('eventnotice_continue').focus();
+  }
+
+  function applyInlineBind(button, hidden, select) {
+    if (!select.value && !select.dataset.saved) {
+      showToast(select.options.length > 1 ? 'ルールを選んでください。' : 'ルールがまだありません。画面上部の「ルール登録」から登録できます。', 'error');
+      return;
+    }
+    select.blur();  // 選択中のままだと、設定後の表示に置き換わらない
+    const id = select.value;
+    if (!id) applyRuleBind(button, hidden, { type: 'none' });
+    else noticeNearEvents(hidden, '', () => applyRuleBind(button, hidden, { type: 'rule', id: id }));
+  }
+
+  // noticed は、この画面を開くときに知らせたイベント
+  function openRuleBind(hidden, noticed) {
+    const row = state.rows.get(hidden);
+    clearRuleLists();
+    setText(document.getElementById('rulebind_title'), '特殊ルールの設定（' + hidden.split('_').slice(0, 2).join(' / ') + '）');
+    const editor = createBindEditor(versionOfHidden(hidden), row ? row.bind : null, 'random');
+    const button = el('button', { type: 'button', text: 'この内容で設定' });
+    button.addEventListener('click', () => {
+      const problem = editor.problem();
+      if (problem) {
+        showToast(problem, 'error');
+        return;
+      }
+      const bind = editor.collect();
+      const apply = async () => {
+        if (await applyRuleBind(button, hidden, bind)) closePopup('rulebind_popup');
+      };
+      if (bind.type === 'none') apply();
+      else noticeNearEvents(hidden, noticed, apply);  // 開いている間に1時間前になった場合
+    });
+    const box = document.getElementById('rulebind_body');
+    box.textContent = '';
+    box.appendChild(editor.element);
+    box.appendChild(button);
+    openPopup('rulebind_popup');
+  }
+
+
+  // =====================================================================
+  //  ルール確認・ルール登録
+  // =====================================================================
+
+  // ポップアップの中のタブ（data-tab に、表示する欄の id を書く）
+  function showSubTab(tabsId, paneId) {
+    document.querySelectorAll('#' + tabsId + ' .sub-tab').forEach(button => {
+      const selected = button.dataset.tab === paneId;
+      button.setAttribute('aria-pressed', String(selected));
+      document.getElementById(button.dataset.tab).hidden = !selected;
+    });
+  }
+
+  function onSubTabClick(tabsId, show) {
+    document.getElementById(tabsId).addEventListener('click', event => {
+      const button = event.target.closest('.sub-tab');
+      if (button) show(button.dataset.tab);
+    });
+  }
+
+  const ruleCheckVersion = document.getElementById('rulecheck_version');
+  const ruleRefVersion = document.getElementById('ruleref_version');
+  const ruleFormFields = {
+    name: document.getElementById('ruleform_name'),
+    text: document.getElementById('ruleform_text'),
+    link: document.getElementById('ruleform_link'),
+    sns: document.getElementById('ruleform_sns'),
+  };
+
+  function Rulecheck_popup() {
+    const version = currentView().version;
+    clearRuleLists();
+    ruleCheckVersion.value = version;
+    showRuleCheckTab(version === RANDOM_BATTLE_VERSION ? 'rulecheck-random' : 'rulecheck-list');
+    openPopup('rulecheck_popup');
+  }
+
+  function showRuleCheckTab(paneId) {
+    showSubTab('rulecheck_tabs', paneId);
+    if (paneId === 'rulecheck-random') renderRuleCheckRandom();
+    else renderRuleCheckList();
+  }
+
+  // 見るだけの欄なので、ここで何を選んでも特殊ルールの設定は変わらない
+  async function renderRuleCheckRandom() {
+    const box = document.getElementById('rulecheck-random');
+    const show = data => redrawKeepingFocus(box, () => {
+      box.appendChild(buildRandomEditor('check', state.checkRandom, data, () => show(data)));
+    });
+    box.textContent = '読み込み中…';
+    try {
+      show(await loadRandomData());
+    } catch (error) {
+      box.textContent = 'ランダムバトルを読み込めませんでした: ' + errorMessage(error);
+    }
+  }
+
+  // バージョンの選択欄（versionSelect）に合わせてルールを読み込む。読み込めないか、待っている間に選び直されたら null
+  async function loadSelectedRules(versionSelect, box) {
+    const version = versionSelect.value;
+    box.textContent = '読み込み中…';
+    try {
+      const rules = await loadRuleList(version);
+      return version === versionSelect.value ? rules : null;
+    } catch (error) {
+      if (version === versionSelect.value) box.textContent = 'ルールを読み込めませんでした: ' + errorMessage(error);
+      return null;
+    }
+  }
+
+  async function renderRuleCheckList() {
+    const box = document.getElementById('rulecheck_rules');
+    const rules = await loadSelectedRules(ruleCheckVersion, box);
+    if (!rules) return;
+    box.textContent = rules.length > 0 ? '' : ruleCheckVersion.value + ' 用のルールはまだありません。画面上部の「ルール登録」から登録できます。';
+    rules.forEach(rule => {
+      const body = buildRuleBody(rule);
+      body.hidden = true;
+      const title = el('button', { type: 'button', className: 'link-button', text: rule.name, 'aria-expanded': 'false' });
+      title.addEventListener('click', () => {
+        body.hidden = !body.hidden;
+        title.setAttribute('aria-expanded', String(!body.hidden));
+      });
+      box.appendChild(el('div', { className: 'event-item' }, [title].concat(buildRuleInfoLines(rule), [body])));
+    });
+  }
+
+  function buildRuleInfoLines(rule) {
+    return [rule.version + '　登録 ' + new Date(rule.created).toLocaleDateString()].concat(rule.usage)
+      .map(text => el('div', { className: 'small-text', text: text }));
+  }
+
+  function Ruleregister_popup() {
+    clearRuleLists();
+    if (!state.ruleEditId && !ruleFormFields.name.value && !ruleFormFields.text.value) resetRuleForm();  // 書きかけは残す
+    showRuleReference(false);
+    showRuleRegisterTab('ruleregister-form');
+    openPopup('ruleregister_popup');
+  }
+
+  function showRuleRegisterTab(paneId) {
+    showSubTab('ruleregister_tabs', paneId);
+    if (paneId === 'ruleregister-mine') loadMyRules();
+  }
+
+  // 登録画面の入力欄を設定する。rule を渡すと、そのルールの変更になる
+  function resetRuleForm(rule) {
+    state.ruleEditId = rule ? rule.id : '';
+    const version = rule ? rule.version : currentView().version;
+    document.querySelectorAll('input[name="ruleform_version"]').forEach(input => { input.checked = input.value === version; });
+    Object.keys(ruleFormFields).forEach(key => { ruleFormFields[key].value = rule ? rule[key] : ''; });
+    setText(document.getElementById('ruleform_title'), rule ? 'ルール「' + rule.name + '」を変更' : '新しいルールを登録');
+    setText(document.getElementById('ruleform_button'), rule ? 'ルールを変更' : 'ルールを登録');
+    document.getElementById('ruleform_cancel').hidden = !rule;
+    showRuleReference(false);
+    renderRulePreview();
+  }
+
+  // 「ほかのルールを参考にする」の欄（新しく登録するときも、変更するときも使える）
+  function showRuleReference(isOpen) {
+    document.getElementById('ruleref_toggle').setAttribute('aria-expanded', String(isOpen));
+    document.getElementById('ruleref_box').hidden = !isOpen;
+    if (!isOpen) return;
+    ruleRefVersion.value = readRuleForm().input.version;
+    renderRuleReference();
+  }
+
+  async function renderRuleReference() {
+    const box = document.getElementById('ruleref_rules');
+    const loaded = await loadSelectedRules(ruleRefVersion, box);
+    if (!loaded) return;
+    const rules = loaded.filter(rule => rule.id !== state.ruleEditId);  // 変更中のルール自身は出さない
+    box.textContent = rules.length > 0 ? '' : ruleRefVersion.value + ' 用の、参考にできるルールはまだありません。';
+    if (rules.length === 0) return;
+
+    const select = el('select', { id: 'ruleref_rule' }, [el('option', { value: '', text: '選んでください' })]);
+    rules.forEach(rule => select.appendChild(el('option', { value: rule.id, text: rule.name })));
+    const detail = el('div');
+    select.addEventListener('change', () => {
+      detail.textContent = '';
+      rules.filter(rule => rule.id === select.value).forEach(rule => detail.appendChild(buildRuleReference(rule)));
+    });
+    box.appendChild(el('p', null, [el('label', null, ['参考にするルール: ', select])]));
+    box.appendChild(detail);
+  }
+
+  function buildRuleReference(rule) {
+    const copyButton = el('button', { type: 'button', text: 'この内容を写す' });
+    copyButton.addEventListener('click', () => copyRuleToForm(rule));
+    const appendButton = el('button', { type: 'button', text: 'テキストを後ろに足す' });
+    appendButton.addEventListener('click', () => appendRuleToForm(rule));
+    const box = el('div', null, [buildRuleBody(rule), el('div', { className: 'event-actions' }, [copyButton, appendButton])]);
+    if (!rule.mine && (rule.link || rule.sns)) box.appendChild(el('div', { className: 'small-text', text: 'ほかの人のルールなので、リンクは写りません。' }));
+    return box;
+  }
+
+  // テキストを置き換え、ルール名とリンクは空いている欄にだけ入れる
+  // リンクは登録した人を信用するための手がかりなので、ほかの人のものは写さない
+  function copyRuleToForm(rule) {
+    const fields = ruleFormFields;
+    const text = fields.text.value.trim();
+    if (text && text !== rule.text && !confirm('入力してあるテキストを「' + rule.name + '」の内容に置き換えますか？')) return;
+    fields.text.value = rule.text;
+    if (!fields.name.value.trim()) fields.name.value = rule.name;
+    if (rule.mine && !fields.link.value.trim()) fields.link.value = rule.link;
+    if (rule.mine && !fields.sns.value.trim()) fields.sns.value = rule.sns;
+
+    const input = readRuleForm().input;
+    const needsNewName = input.version === rule.version && input.name === rule.name;
+    showCopied('「' + rule.name + '」の内容を写しました。', needsNewName ? rule.version + ' には同じ名前で登録できないので、ルール名を変えてください。' : '');
+    if (needsNewName) {
+      fields.name.focus();
+      fields.name.select();
+    }
+  }
+
+  function appendRuleToForm(rule) {
+    const field = ruleFormFields.text;
+    const text = [field.value.trim(), rule.text].filter(Boolean).join('\n');
+    if (text.length > field.maxLength) {
+      showToast('テキストが' + field.maxLength + '文字を超えるため、足せません。', 'error');
+      return;
+    }
+    field.value = text;
+    field.scrollTop = field.scrollHeight;  // 足したところを見せる
+    showCopied('「' + rule.name + '」のテキストを後ろに足しました。');
+  }
+
+  // 写した結果が見えるように入力欄のところまで動かし、次にすることを伝える
+  function showCopied(message, nextStep) {
+    renderRulePreview();
+    document.getElementById('ruleregister_popup').scrollTop += ruleFormFields.name.getBoundingClientRect().top - 80;
+    showToast(message + (nextStep || '直してから「' + document.getElementById('ruleform_button').textContent + '」を押してください。'), 'success', 8000);
+  }
+
+  // 登録できるリンクかを確かめる。サーバー側（normalizeLink_）でも同じことを確かめている
+  function checkLink(value) {
+    const text = value.trim();
+    if (!text) return { url: '' };
+    if (/[\s\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\\]/.test(text)) return { error: '空白や見えない文字が入っています。' };
+    if (!/^https:\/\//i.test(text)) return { error: 'https:// で始まるURLを入れてください。' };
+    if (/^https:\/\/[^\/?#]*@/i.test(text)) return { error: '「@」で別のサイトに見せかけるURLは登録できません。' };
+    let target;
+    try {
+      target = new URL(text);
+    } catch (e) {
+      return { error: 'URLの形になっていません。' };
+    }
+    const host = target.hostname;
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || /^[\d.]+$/.test(host)) return { error: 'サイト名が正しくありません。' };
+    if (SHORT_URL_HOSTS.some(h => ('.' + host).endsWith('.' + h))) return { error: '短縮URLは行き先が分からないため登録できません。元のURLを入れてください。' };
+    if (target.href.length > 500) return { error: 'URLは500文字以内にしてください。' };
+    return { url: target.href };
+  }
+
+  function readRuleForm() {
+    const version = document.querySelector('input[name="ruleform_version"]:checked');
+    const link = checkLink(ruleFormFields.link.value);
+    const sns = checkLink(ruleFormFields.sns.value);
+    return {
+      input: {
+        id: state.ruleEditId,
+        version: version ? version.value : '',
+        name: ruleFormFields.name.value.trim(),
+        text: ruleFormFields.text.value.trim(),
+        link: link.url || '',
+        sns: sns.url || '',
+      },
+      linkError: link.error || '',
+      snsError: sns.error || '',
+    };
+  }
+
+  function renderRulePreview() {
+    const form = readRuleForm();
+    setText(document.getElementById('ruleform_link_error'), form.linkError);
+    setText(document.getElementById('ruleform_sns_error'), form.snsError);
+    const box = document.getElementById('ruleform_preview');
+    box.textContent = '';
+    box.appendChild(buildRuleBody(Object.assign({}, form.input, { name: form.input.name || '（ルール名）', text: form.input.text || '（テキスト）' })));
+  }
+
+  function submitRule(button) {
+    const form = readRuleForm();
+    const problem = !form.input.version ? '対象バージョンを選んでください。'
+      : !form.input.name ? 'ルール名を入力してください。'
+      : !form.input.text ? 'テキストを入力してください。'
+      : form.linkError ? '構築説明リンク: ' + form.linkError
+      : form.snsError ? 'SNSリンク: ' + form.snsError : '';
+    if (problem) {
+      showToast(problem, 'error');
+      return;
+    }
+    withBusy(button, '送信中…', async () => {
+      try {
+        const result = await callServer('saveRule', form.input, getUserId());
+        showToast(result.message, 'success');
+        clearRuleLists();
+        resetRuleForm();
+        showRuleRegisterTab('ruleregister-mine');
+        loadPage();
+      } catch (error) {
+        showToast('ルールを登録できませんでした: ' + errorMessage(error), 'error', 12000);
+      }
+    }).then(() => setText(button, state.ruleEditId ? 'ルールを変更' : 'ルールを登録'));
+  }
+
+  async function loadMyRules() {
+    const box = document.getElementById('ruleregister-mine');
+    const seq = ++state.myRulesSeq;
+    box.textContent = '読み込み中…';
+    try {
+      const rules = await callServer('getMyRules', getUserId());
+      if (seq === state.myRulesSeq) renderMyRules(box, rules);
+    } catch (error) {
+      if (seq === state.myRulesSeq) box.textContent = 'ルールを読み込めませんでした: ' + errorMessage(error);
+    }
+  }
+
+  function renderMyRules(box, rules) {
+    box.textContent = rules.length > 0 ? '' : 'このブラウザで登録したルールはありません。';
+    rules.forEach(rule => {
+      const editButton = el('button', { type: 'button', text: '変更' });
+      editButton.addEventListener('click', () => {
+        resetRuleForm(rule);
+        showRuleRegisterTab('ruleregister-form');
+      });
+      const deleteButton = el('button', { type: 'button', text: '削除' });
+      deleteButton.addEventListener('click', () => deleteMyRule(deleteButton, rule));
+      if (rule.usage.length > 0) {
+        deleteButton.disabled = true;
+        deleteButton.title = '使用中のため削除できません';
+      }
+      box.appendChild(el('div', { className: 'event-item' }, [el('strong', { text: rule.name })].concat(buildRuleInfoLines(rule), [
+        el('div', { className: 'event-actions' }, [editButton, deleteButton]),
+      ])));
+    });
+  }
+
+  function deleteMyRule(button, rule) {
+    if (!confirm('ルール「' + rule.name + '」を削除します。よろしいですか？')) return;
+    withBusy(button, '削除中…', async () => {
+      try {
+        const result = await callServer('deleteRule', rule.id, getUserId());
+        showToast(result.message, 'success');
+        if (state.ruleEditId === rule.id) resetRuleForm();
+        clearRuleLists();
+        loadMyRules();
+        loadPage();
+      } catch (error) {
+        showToast('ルールを削除できませんでした: ' + errorMessage(error), 'error');
+      }
+    });
+  }
+
+  document.getElementById('eventnotice_continue').addEventListener('click', () => {
+    closePopup('eventnotice_popup');
+    state.afterEventNotice();
+  });
+  document.getElementById('eventnotice_cancel').addEventListener('click', () => closePopup('eventnotice_popup'));
+  onSubTabClick('rulecheck_tabs', showRuleCheckTab);
+  onSubTabClick('ruleregister_tabs', showRuleRegisterTab);
+  ruleCheckVersion.addEventListener('change', renderRuleCheckList);
+  document.getElementById('ruleregister-form').addEventListener('input', renderRulePreview);
+  document.getElementById('ruleref_toggle').addEventListener('click', () => showRuleReference(document.getElementById('ruleref_box').hidden));
+  ruleRefVersion.addEventListener('change', renderRuleReference);
+  document.getElementById('ruleform_button').addEventListener('click', event => submitRule(event.currentTarget));
+  document.getElementById('ruleform_cancel').addEventListener('click', () => {
+    resetRuleForm();
+    showRuleRegisterTab('ruleregister-mine');
+  });
+
+  // 通知のリンク（…/exec?rule=… や ?run=…）から開いたときは、そのルールの中身をすぐに出す
+  function openLinkedRule() {
+    if (!google.script.url) return;
+    google.script.url.getLocation(async location => {
+      const p = location.parameter || {};
+      if (!p.rule && !p.run) return;
+      showDetail([el('p', { text: '読み込み中…' })]);
+      try {
+        showDetail([buildBindBody(p.rule ? await callServer('getRuleById', p.rule) : await readLinkedRandom(p))]);
+      } catch (error) {
+        showDetail([el('p', { text: errorMessage(error) })]);
+      }
+    });
+  }
+
+  async function readLinkedRandom(p) {
+    const data = await loadRandomData();
+    const slots = [p.m1, p.m2, p.m3];
+    if (!data.runs.some(r => String(r.run) === p.run) || !slots.every(code => Array.isArray(data.folders[code]))) {
+      throw new Error('このミニフォルダの組み合わせは見つかりません。');
+    }
+    return { type: 'random', run: Number(p.run), trade: p.trade === '1', slots: slots };
+  }
+
+
+  // =====================================================================
   //  初期化
   // =====================================================================
+  state.insertBind = createBindEditor(insertversion.value, null, 'none', () => { state.addRequestId = null; });
+  document.getElementById('insertbind').appendChild(state.insertBind.element);
+
   document.getElementById('mainForm').addEventListener('submit', event => event.preventDefault());
 
   document.getElementById('ChangeButton').addEventListener('click', event => {
@@ -1412,6 +2640,7 @@ header button {
   document.getElementById('tab-update').style.display = 'none';
   console.log('ユーザーID: ' + getUserId());
   loadPage({ showLoading: true });
+  openLinkedRule();
 </script>
 </body>
 </html>
